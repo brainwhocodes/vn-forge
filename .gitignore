@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+
+# Build output
+out/
+dist/
+
+# Environment files (keep .example)
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+tests/e2e/output/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Project files (user data)
+*.vnforge/
+
+# Database files
+*.sqlite
+*.sqlite3
+*.db
+
+# Electron builder output
+dist-electron/
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Claude Code
+.claude/

@@ -1,0 +1,706 @@
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue'
+import type { CharacterPromptParams, CharacterWithDetails, ArtStyle, Expression } from '@shared/types'
+import { useProjectStore } from '@/stores/projectStore'
+
+const props = defineProps<{
+  character: CharacterWithDetails
+  isGenerating?: boolean
+}>()
+
+const projectStore = useProjectStore()
+
+const emit = defineEmits<{
+  generate: [params: CharacterPromptParams, settings?: Record<string, unknown>]
+  cancel: []
+}>()
+
+/** Form fields - mapped to CharacterPromptParams structure */
+// Base params
+const artStyle = ref<ArtStyle>('anime')
+const qualityModifiers = ref<string[]>(['high_detail', 'clean_lines'])
+
+// Character description fields
+const gender = ref<'male' | 'female' | 'non_binary' | 'other' | ''>('')
+const ageGroup = ref<'child' | 'teen' | 'young_adult' | 'adult' | 'middle_aged' | 'elderly'>('young_adult')
+const bodyType = ref<'slim' | 'average' | 'athletic' | 'muscular' | 'heavyset'>('average')
+const height = ref<'short' | 'average' | 'tall'>('average')
+const hairColor = ref('')
+const hairStyle = ref('')
+const hairLength = ref<'bald' | 'very_short' | 'short' | 'medium' | 'long' | 'very_long'>('medium')
+const eyeColor = ref('')
+const skinTone = ref('')
+const distinguishingFeatures = ref('')
+const accessories = ref('')
+
+// Outfit fields
+const outfitStyle = ref<'casual' | 'formal' | 'school' | 'fantasy' | 'sci_fi' | 'historical' | 'custom'>('casual')
+const topwear = ref('')
+const bottomwear = ref('')
+const footwear = ref('')
+
+// Views and expressions
+const selectedViews = ref<string[]>(['front'])
+const selectedExpressions = ref<string[]>(['neutral'])
+
+/** Generation settings */
+const seed = ref<number | undefined>(undefined)
+const useSeed = ref(false)
+
+/** Art style options */
+const artStyleOptions: { value: ArtStyle; label: string }[] = [
+  { value: 'anime', label: 'Anime' },
+  { value: 'manga', label: 'Manga' },
+  { value: 'visual_novel', label: 'Visual Novel' },
+  { value: 'semi_realistic', label: 'Semi-Realistic' },
+  { value: 'painterly', label: 'Painterly' },
+  { value: 'cel_shaded', label: 'Cel-Shaded' },
+  { value: 'watercolor', label: 'Watercolor' },
+  { value: 'line_art', label: 'Line Art' }
+]
+
+/** Gender options */
+const genderOptions = [
+  { value: '', label: 'Not specified' },
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  { value: 'non_binary', label: 'Non-Binary' },
+  { value: 'other', label: 'Other' }
+]
+
+/** Age group options */
+const ageGroupOptions = [
+  { value: 'child', label: 'Child' },
+  { value: 'teen', label: 'Teen' },
+  { value: 'young_adult', label: 'Young Adult' },
+  { value: 'adult', label: 'Adult' },
+  { value: 'middle_aged', label: 'Middle-Aged' },
+  { value: 'elderly', label: 'Elderly' }
+]
+
+/** Body type options */
+const bodyTypeOptions = [
+  { value: 'slim', label: 'Slim' },
+  { value: 'average', label: 'Average' },
+  { value: 'athletic', label: 'Athletic' },
+  { value: 'muscular', label: 'Muscular' },
+  { value: 'heavyset', label: 'Heavyset' }
+]
+
+/** Height options */
+const heightOptions = [
+  { value: 'short', label: 'Short' },
+  { value: 'average', label: 'Average' },
+  { value: 'tall', label: 'Tall' }
+]
+
+/** Hair length options */
+const hairLengthOptions = [
+  { value: 'bald', label: 'Bald' },
+  { value: 'very_short', label: 'Very Short' },
+  { value: 'short', label: 'Short' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'long', label: 'Long' },
+  { value: 'very_long', label: 'Very Long' }
+]
+
+/** Outfit style options */
+const outfitStyleOptions = [
+  { value: 'casual', label: 'Casual' },
+  { value: 'formal', label: 'Formal' },
+  { value: 'school', label: 'School' },
+  { value: 'fantasy', label: 'Fantasy' },
+  { value: 'sci_fi', label: 'Sci-Fi' },
+  { value: 'historical', label: 'Historical' },
+  { value: 'custom', label: 'Custom' }
+]
+
+/** View options */
+const viewOptions = [
+  { value: 'front', label: 'Front View' },
+  { value: 'three_quarter', label: 'Three-Quarter View' },
+  { value: 'side', label: 'Side View' },
+  { value: 'back', label: 'Back View' }
+]
+
+/** Expression options */
+const expressionOptions: { value: Expression; label: string }[] = [
+  { value: 'neutral', label: 'Neutral' },
+  { value: 'happy', label: 'Happy' },
+  { value: 'sad', label: 'Sad' },
+  { value: 'angry', label: 'Angry' },
+  { value: 'surprised', label: 'Surprised' },
+  { value: 'embarrassed', label: 'Embarrassed' },
+  { value: 'determined', label: 'Determined' },
+  { value: 'thinking', label: 'Thinking' }
+]
+
+/** Quality modifier options */
+const qualityOptions = [
+  { value: 'high_detail', label: 'High Detail' },
+  { value: 'sharp_focus', label: 'Sharp Focus' },
+  { value: 'clean_lines', label: 'Clean Lines' },
+  { value: 'smooth_shading', label: 'Smooth Shading' },
+  { value: 'vibrant_colors', label: 'Vibrant Colors' },
+  { value: 'soft_lighting', label: 'Soft Lighting' }
+]
+
+/** Whether the character already has a reference sheet */
+const hasExistingReference = computed(() => !!props.character.referenceSheetAsset)
+
+/** Existing reference sheet URL */
+const existingReferenceUrl = computed(() => {
+  if (props.character.referenceSheetAsset?.path) {
+    // Use custom asset:// protocol which is handled by main process
+    return `asset://project/${props.character.referenceSheetAsset.path}`
+  }
+  return null
+})
+
+/** Check if form is valid */
+const isFormValid = computed(() => {
+  return hairColor.value.trim() !== '' &&
+         hairStyle.value.trim() !== '' &&
+         eyeColor.value.trim() !== ''
+})
+
+/** Reset form to defaults */
+function resetForm(): void {
+  artStyle.value = 'anime'
+  qualityModifiers.value = ['high_detail', 'clean_lines']
+  gender.value = ''
+  ageGroup.value = 'young_adult'
+  bodyType.value = 'average'
+  height.value = 'average'
+  hairColor.value = ''
+  hairStyle.value = ''
+  hairLength.value = 'medium'
+  eyeColor.value = ''
+  skinTone.value = ''
+  distinguishingFeatures.value = ''
+  accessories.value = ''
+  outfitStyle.value = 'casual'
+  topwear.value = ''
+  bottomwear.value = ''
+  footwear.value = ''
+  selectedViews.value = ['front']
+  selectedExpressions.value = ['neutral']
+  seed.value = undefined
+  useSeed.value = false
+}
+
+/** Generate random seed */
+function generateRandomSeed(): void {
+  seed.value = Math.floor(Math.random() * 2147483647)
+  useSeed.value = true
+}
+
+/** Build prompt params from form - matches AI CharacterPromptParams structure */
+function buildPromptParams(): CharacterPromptParams {
+  // Build character description
+  const characterDesc: CharacterPromptParams['character'] = {
+    name: props.character.name,
+    ageGroup: ageGroup.value,
+    hairColor: hairColor.value.trim(),
+    hairStyle: hairStyle.value.trim(),
+    eyeColor: eyeColor.value.trim()
+  }
+
+  // Add optional fields if provided
+  if (gender.value) {
+    characterDesc.gender = gender.value as 'male' | 'female' | 'non_binary' | 'other'
+  }
+  if (bodyType.value !== 'average') {
+    characterDesc.bodyType = bodyType.value
+  }
+  if (height.value !== 'average') {
+    characterDesc.height = height.value
+  }
+  if (hairLength.value !== 'medium') {
+    characterDesc.hairLength = hairLength.value
+  }
+  if (skinTone.value.trim()) {
+    characterDesc.skinTone = skinTone.value.trim()
+  }
+  if (distinguishingFeatures.value.trim()) {
+    characterDesc.distinguishingFeatures = distinguishingFeatures.value.split(',').map(s => s.trim()).filter(Boolean)
+  }
+  if (accessories.value.trim()) {
+    characterDesc.accessories = accessories.value.split(',').map(s => s.trim()).filter(Boolean)
+  }
+
+  // Add outfit if any clothing specified
+  if (topwear.value.trim() || bottomwear.value.trim() || footwear.value.trim()) {
+    characterDesc.defaultOutfit = {
+      name: `${props.character.name}'s outfit`,
+      style: outfitStyle.value,
+      topwear: topwear.value.trim() || undefined,
+      bottomwear: bottomwear.value.trim() || undefined,
+      footwear: footwear.value.trim() || undefined
+    }
+  }
+
+  // Build the full params object
+  const params: CharacterPromptParams = {
+    type: 'character_reference',
+    style: artStyle.value,
+    character: characterDesc
+  }
+
+  // Add optional arrays - use spread to convert Vue reactive arrays to plain arrays
+  // (Vue Proxies cannot be cloned by Electron IPC)
+  if (qualityModifiers.value.length > 0) {
+    params.qualityModifiers = [...qualityModifiers.value] as CharacterPromptParams['qualityModifiers']
+  }
+  if (selectedViews.value.length > 0) {
+    params.views = [...selectedViews.value] as CharacterPromptParams['views']
+  }
+  if (selectedExpressions.value.length > 0) {
+    params.expressions = [...selectedExpressions.value] as CharacterPromptParams['expressions']
+  }
+
+  // Return a plain object copy to ensure no Vue reactivity proxies leak through IPC
+  return JSON.parse(JSON.stringify(params))
+}
+
+/** Handle generate */
+function handleGenerate(): void {
+  if (!isFormValid.value) return
+
+  const params = buildPromptParams()
+  const settings: Record<string, unknown> = {}
+
+  if (useSeed.value && seed.value !== undefined) {
+    settings.seed = seed.value
+  }
+
+  emit('generate', params, Object.keys(settings).length > 0 ? settings : undefined)
+}
+
+/** Handle cancel */
+function handleCancel(): void {
+  emit('cancel')
+}
+
+/** Watch for seed checkbox changes */
+watch(useSeed, (useIt) => {
+  if (useIt && seed.value === undefined) {
+    generateRandomSeed()
+  }
+})
+</script>
+
+<template>
+  <div class="space-y-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+      <h3 class="text-lg font-semibold">Reference Sheet Generator</h3>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        @click="resetForm"
+      >
+        Reset
+      </button>
+    </div>
+
+    <!-- Existing reference info -->
+    <div v-if="hasExistingReference" class="alert alert-info">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span>This character already has a reference sheet. Generating a new one will create a new version.</span>
+    </div>
+
+    <!-- Current reference preview -->
+    <div v-if="existingReferenceUrl" class="flex justify-center">
+      <div class="w-48 h-48 rounded-lg overflow-hidden bg-base-300">
+        <img
+          :src="existingReferenceUrl"
+          alt="Current reference sheet"
+          class="w-full h-full object-cover"
+        />
+      </div>
+    </div>
+
+    <!-- Art Style Section -->
+    <div class="card bg-base-200">
+      <div class="card-body p-4">
+        <h4 class="font-medium mb-3">Art Style</h4>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Style</span>
+            </label>
+            <select v-model="artStyle" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in artStyleOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Quality Modifiers</span>
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <label
+                v-for="opt in qualityOptions"
+                :key="opt.value"
+                class="label cursor-pointer gap-2"
+              >
+                <input
+                  type="checkbox"
+                  :value="opt.value"
+                  v-model="qualityModifiers"
+                  class="checkbox checkbox-sm"
+                  :disabled="isGenerating"
+                />
+                <span class="label-text text-sm">{{ opt.label }}</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Character Description Section -->
+    <div class="card bg-base-200">
+      <div class="card-body p-4">
+        <h4 class="font-medium mb-3">Character Description</h4>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Gender -->
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Gender</span>
+            </label>
+            <select v-model="gender" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in genderOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Age Group -->
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Age Group</span>
+            </label>
+            <select v-model="ageGroup" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in ageGroupOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Body Type -->
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Body Type</span>
+            </label>
+            <select v-model="bodyType" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in bodyTypeOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Height -->
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Height</span>
+            </label>
+            <select v-model="height" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in heightOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Skin Tone -->
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Skin Tone</span>
+            </label>
+            <input
+              v-model="skinTone"
+              type="text"
+              placeholder="e.g., fair, olive, tan"
+              class="input input-bordered w-full"
+              :disabled="isGenerating"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hair Section -->
+    <div class="card bg-base-200">
+      <div class="card-body p-4">
+        <h4 class="font-medium mb-3">Hair</h4>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Hair Color <span class="text-error">*</span></span>
+            </label>
+            <input
+              v-model="hairColor"
+              type="text"
+              placeholder="e.g., blonde, dark brown, silver"
+              class="input input-bordered w-full"
+              :class="{ 'input-error': !hairColor.trim() }"
+              :disabled="isGenerating"
+            />
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Hair Style <span class="text-error">*</span></span>
+            </label>
+            <input
+              v-model="hairStyle"
+              type="text"
+              placeholder="e.g., long wavy, short spiky"
+              class="input input-bordered w-full"
+              :class="{ 'input-error': !hairStyle.trim() }"
+              :disabled="isGenerating"
+            />
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Hair Length</span>
+            </label>
+            <select v-model="hairLength" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in hairLengthOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Eyes Section -->
+    <div class="card bg-base-200">
+      <div class="card-body p-4">
+        <h4 class="font-medium mb-3">Eyes</h4>
+        <div class="form-control max-w-md">
+          <label class="label">
+            <span class="label-text">Eye Color <span class="text-error">*</span></span>
+          </label>
+          <input
+            v-model="eyeColor"
+            type="text"
+            placeholder="e.g., blue, amber, heterochromatic"
+            class="input input-bordered w-full"
+            :class="{ 'input-error': !eyeColor.trim() }"
+            :disabled="isGenerating"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Outfit Section -->
+    <div class="card bg-base-200">
+      <div class="card-body p-4">
+        <h4 class="font-medium mb-3">Default Outfit</h4>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Style</span>
+            </label>
+            <select v-model="outfitStyle" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in outfitStyleOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Top</span>
+            </label>
+            <input
+              v-model="topwear"
+              type="text"
+              placeholder="e.g., white t-shirt, blazer"
+              class="input input-bordered w-full"
+              :disabled="isGenerating"
+            />
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Bottom</span>
+            </label>
+            <input
+              v-model="bottomwear"
+              type="text"
+              placeholder="e.g., blue jeans, skirt"
+              class="input input-bordered w-full"
+              :disabled="isGenerating"
+            />
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Footwear</span>
+            </label>
+            <input
+              v-model="footwear"
+              type="text"
+              placeholder="e.g., sneakers, boots"
+              class="input input-bordered w-full"
+              :disabled="isGenerating"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Additional Details Section -->
+    <div class="card bg-base-200">
+      <div class="card-body p-4">
+        <h4 class="font-medium mb-3">Additional Details</h4>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Distinguishing Features</span>
+            </label>
+            <input
+              v-model="distinguishingFeatures"
+              type="text"
+              placeholder="Comma-separated: scar, mole, tattoo"
+              class="input input-bordered w-full"
+              :disabled="isGenerating"
+            />
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Accessories</span>
+            </label>
+            <input
+              v-model="accessories"
+              type="text"
+              placeholder="Comma-separated: glasses, earrings"
+              class="input input-bordered w-full"
+              :disabled="isGenerating"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Views and Expressions -->
+    <div class="card bg-base-200">
+      <div class="card-body p-4">
+        <h4 class="font-medium mb-3">Views & Expressions</h4>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Character Views</span>
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <label
+                v-for="opt in viewOptions"
+                :key="opt.value"
+                class="label cursor-pointer gap-2"
+              >
+                <input
+                  type="checkbox"
+                  :value="opt.value"
+                  v-model="selectedViews"
+                  class="checkbox checkbox-sm"
+                  :disabled="isGenerating"
+                />
+                <span class="label-text text-sm">{{ opt.label }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Expressions</span>
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <label
+                v-for="opt in expressionOptions"
+                :key="opt.value"
+                class="label cursor-pointer gap-2"
+              >
+                <input
+                  type="checkbox"
+                  :value="opt.value"
+                  v-model="selectedExpressions"
+                  class="checkbox checkbox-sm"
+                  :disabled="isGenerating"
+                />
+                <span class="label-text text-sm">{{ opt.label }}</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Generation Settings -->
+    <div class="collapse collapse-arrow bg-base-200 rounded-lg">
+      <input type="checkbox" />
+      <div class="collapse-title font-medium">
+        Advanced Settings
+      </div>
+      <div class="collapse-content">
+        <div class="form-control">
+          <label class="label cursor-pointer justify-start gap-3">
+            <input
+              v-model="useSeed"
+              type="checkbox"
+              class="checkbox checkbox-sm"
+              :disabled="isGenerating"
+            />
+            <span class="label-text">Use specific seed for reproducibility</span>
+          </label>
+        </div>
+        <div v-if="useSeed" class="flex gap-2 mt-2">
+          <input
+            v-model.number="seed"
+            type="number"
+            placeholder="Seed value"
+            class="input input-bordered input-sm flex-1"
+            :disabled="isGenerating"
+          />
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            :disabled="isGenerating"
+            @click="generateRandomSeed"
+          >
+            Random
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="flex justify-end gap-2 pt-4 border-t border-base-300">
+      <button
+        type="button"
+        class="btn btn-ghost"
+        :disabled="isGenerating"
+        @click="handleCancel"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        :disabled="isGenerating || !isFormValid"
+        @click="handleGenerate"
+      >
+        <span v-if="isGenerating" class="loading loading-spinner loading-sm"></span>
+        {{ isGenerating ? 'Generating...' : 'Generate Reference Sheet' }}
+      </button>
+    </div>
+  </div>
+</template>

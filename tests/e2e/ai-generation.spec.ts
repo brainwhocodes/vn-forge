@@ -2,98 +2,47 @@
  * AI Image Generation E2E Tests
  *
  * Tests actual image generation using the Gemini API.
- * These tests are skipped by default - run with RUN_AI_TESTS=1 to enable.
- *
- * Generated images are saved to tests/e2e/output/ for inspection.
+ * Skipped by default - run with RUN_AI_TESTS=1 to enable.
+ * Each test is independent and sets up its own data.
  */
 
-import { test, expect, ElectronApplication, Page } from '@playwright/test'
-import { _electron as electron } from '@playwright/test'
+import { test, expect, createProject, type WindowWithAPI } from './fixtures'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { mkdtemp, rm, mkdir, writeFile, readdir, stat } from 'fs/promises'
-import { tmpdir } from 'os'
+import { mkdir, readdir, stat } from 'fs/promises'
 import { existsSync } from 'fs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
-// Skip all tests in this file unless RUN_AI_TESTS is set
 const runAiTests = process.env.RUN_AI_TESTS === '1' || process.env.RUN_AI_TESTS === 'true'
 
 test.describe('AI Image Generation', () => {
-  // Skip entire describe block if not running AI tests
   test.skip(!runAiTests, 'Skipping AI tests - set RUN_AI_TESTS=1 to enable')
 
-  let app: ElectronApplication
-  let page: Page
-  let tempDir: string
-  let outputDir: string
-
-  test.beforeAll(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), 'vnforge-ai-test-'))
-    outputDir = join(__dirname, 'output')
-
-    // Create output directory for generated images
-    await mkdir(outputDir, { recursive: true })
-
-    const mainPath = join(__dirname, '../../out/main/index.js')
-
-    app = await electron.launch({
-      args: [mainPath],
-      env: {
-        ...process.env,
-        NODE_ENV: 'test'
-      }
-    })
-
-    page = await app.firstWindow()
-    await page.waitForSelector('[data-theme]', { timeout: 30000 })
-
-    // Create a project for testing
-    await page.evaluate(async (parentPath) => {
-      const api = (window as Window & { electronAPI: { project: { create: (req: { name: string; path: string }) => Promise<unknown> } } }).electronAPI
-      await api.project.create({
-        name: 'AI Test Project',
-        path: parentPath
-      })
-    }, tempDir)
-
+  test.beforeEach(async ({ page, tempDir }) => {
+    await mkdir(join(__dirname, 'output'), { recursive: true })
+    await createProject(page, 'AI Test', tempDir)
     await page.waitForTimeout(300)
   })
 
-  test.afterAll(async () => {
-    await app.close()
-
-    try {
-      await rm(tempDir, { recursive: true, force: true })
-    } catch {
-      // Ignore cleanup errors
-    }
-  })
-
-  test('should have AI service available with API key', async () => {
+  test('should have AI service available with API key', async ({ page }) => {
     const status = await page.evaluate(async () => {
-      const api = (window as Window & { electronAPI: { ai: { getStatus: () => Promise<{ available: boolean; hasApiKey: boolean; provider: string }> } } }).electronAPI
-      return await api.ai.getStatus()
+      const api = (window as WindowWithAPI).electronAPI
+      return api.ai.getStatus()
     })
 
-    console.log('AI Status:', status)
     expect(status.hasApiKey).toBe(true)
     expect(status.provider).toBe('gemini')
   })
 
-  test('should generate character reference sheet and save to project', async () => {
-    // Create a character first
+  test('should generate character reference sheet', async ({ page }) => {
+    // Create character
     const character = await page.evaluate(async () => {
-      const api = (window as Window & { electronAPI: { character: { create: (name: string, description?: string) => Promise<{ id: string; name: string }> } } }).electronAPI
-      return await api.character.create('Test Character', 'A test character for AI generation')
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.create('Test Character', 'AI generation test')
     })
 
-    expect(character.id).toBeTruthy()
-    console.log('Created character:', character.id)
-
-    // Build a prompt for reference sheet generation
     const promptParams = {
       type: 'character_reference' as const,
       style: 'anime' as const,
@@ -114,54 +63,44 @@ test.describe('AI Image Generation', () => {
       views: ['front'] as const
     }
 
-    // Generate reference sheet using the proper API (saves to project)
     const result = await page.evaluate(async ({ charId, params }) => {
-      const api = (window as Window & { electronAPI: { character: { generateReference: (id: string, params: unknown, settings?: unknown) => Promise<{ versionId: string; success: boolean; error?: string }> } } }).electronAPI
-      return await api.character.generateReference(charId, params)
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.generateReference(charId, params)
     }, { charId: character.id, params: promptParams })
-
-    console.log('Generation result:', JSON.stringify(result, null, 2))
-
-    if (!result.success) {
-      console.error('Generation failed:', result.error)
-    }
 
     expect(result.success).toBe(true)
     expect(result.versionId).toBeTruthy()
 
-    // Verify character now has a version
-    const updatedCharacter = await page.evaluate(async (charId) => {
-      const api = (window as Window & { electronAPI: { character: { get: (id: string) => Promise<{ id: string; name: string; currentVersion?: { id: string; asset?: { path: string } } } | null> } } }).electronAPI
-      return await api.character.get(charId)
+    // Verify asset was created
+    const updated = await page.evaluate(async (id) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.get(id)
     }, character.id)
 
-    console.log('Updated character:', JSON.stringify({
-      id: updatedCharacter?.id,
-      hasCurrentVersion: !!updatedCharacter?.currentVersion,
-      hasAsset: !!updatedCharacter?.currentVersion?.asset,
-      assetPath: updatedCharacter?.currentVersion?.asset?.path
-    }, null, 2))
-
-    expect(updatedCharacter?.currentVersion).toBeTruthy()
-    expect(updatedCharacter?.currentVersion?.asset).toBeTruthy()
-    expect(updatedCharacter?.currentVersion?.asset?.path).toContain('characters/')
+    expect(updated?.currentVersion?.asset?.path).toContain('characters/')
   })
 
-  test('should generate emotion variant with face framing', async () => {
-    // First we need a character with a reference sheet (created in previous test)
-    // Get the most recent character
-    const characters = await page.evaluate(async () => {
-      const api = (window as Window & { electronAPI: { character: { list: () => Promise<{ characters: Array<{ id: string; name: string; currentVersion?: { id: string } }> }> } } }).electronAPI
-      return await api.character.list()
+  test('should generate emotion variant with face framing', async ({ page }) => {
+    // Setup: create character with reference
+    const character = await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
+      const char = await api.character.create('Emotion Test Char')
+      await api.character.generateReference(char.id, {
+        type: 'character_reference',
+        style: 'anime',
+        character: {
+          name: 'Emotion Test Char',
+          ageGroup: 'young_adult',
+          hairColor: 'red',
+          hairStyle: 'short',
+          eyeColor: 'blue'
+        }
+      })
+      return api.character.get(char.id)
     })
 
-    const character = characters.characters[0]
-    expect(character).toBeTruthy()
-    expect(character.currentVersion).toBeTruthy()
+    expect(character?.currentVersion?.id).toBeTruthy()
 
-    console.log('Using character:', character.id, 'version:', character.currentVersion?.id)
-
-    // Generate an emotion variant with face_only framing
     const emotionParams = {
       type: 'sprite_variant' as const,
       style: 'anime' as const,
@@ -175,32 +114,36 @@ test.describe('AI Image Generation', () => {
       }
     }
 
-    const emotionResult = await page.evaluate(async ({ versionId, params }) => {
-      const api = (window as Window & { electronAPI: { variant: { generate: (versionId: string, type: string, name: string, params: unknown, settings?: unknown) => Promise<{ variantId: string; success: boolean; error?: string }> } } }).electronAPI
-      return await api.variant.generate(versionId, 'emotion', 'Happy', params)
-    }, { versionId: character.currentVersion!.id, params: emotionParams })
+    const result = await page.evaluate(async ({ versionId, params }) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.variant.generate(versionId, 'emotion', 'Happy', params)
+    }, { versionId: character!.currentVersion!.id, params: emotionParams })
 
-    console.log('Emotion variant result:', JSON.stringify(emotionResult, null, 2))
-
-    if (!emotionResult.success) {
-      console.error('Emotion variant generation failed:', emotionResult.error)
-    }
-
-    expect(emotionResult.success).toBe(true)
-    expect(emotionResult.variantId).toBeTruthy()
+    expect(result.success).toBe(true)
+    expect(result.variantId).toBeTruthy()
   })
 
-  test('should generate action variant with half body framing', async () => {
-    // Get the character again
-    const characters = await page.evaluate(async () => {
-      const api = (window as Window & { electronAPI: { character: { list: () => Promise<{ characters: Array<{ id: string; name: string; currentVersion?: { id: string } }> }> } } }).electronAPI
-      return await api.character.list()
+  test('should generate action variant with half body framing', async ({ page }) => {
+    // Setup: create character with reference
+    const character = await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
+      const char = await api.character.create('Action Test Char')
+      await api.character.generateReference(char.id, {
+        type: 'character_reference',
+        style: 'anime',
+        character: {
+          name: 'Action Test Char',
+          ageGroup: 'adult',
+          hairColor: 'black',
+          hairStyle: 'ponytail',
+          eyeColor: 'brown'
+        }
+      })
+      return api.character.get(char.id)
     })
 
-    const character = characters.characters[0]
-    expect(character?.currentVersion).toBeTruthy()
+    expect(character?.currentVersion?.id).toBeTruthy()
 
-    // Generate an action variant with half_body framing
     const actionParams = {
       type: 'sprite_variant' as const,
       style: 'anime' as const,
@@ -215,39 +158,28 @@ test.describe('AI Image Generation', () => {
       }
     }
 
-    const actionResult = await page.evaluate(async ({ versionId, params }) => {
-      const api = (window as Window & { electronAPI: { variant: { generate: (versionId: string, type: string, name: string, params: unknown, settings?: unknown) => Promise<{ variantId: string; success: boolean; error?: string }> } } }).electronAPI
-      return await api.variant.generate(versionId, 'action', 'Waving', params)
-    }, { versionId: character.currentVersion!.id, params: actionParams })
+    const result = await page.evaluate(async ({ versionId, params }) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.variant.generate(versionId, 'action', 'Waving', params)
+    }, { versionId: character!.currentVersion!.id, params: actionParams })
 
-    console.log('Action variant result:', JSON.stringify(actionResult, null, 2))
-
-    if (!actionResult.success) {
-      console.error('Action variant generation failed:', actionResult.error)
-    }
-
-    expect(actionResult.success).toBe(true)
-    expect(actionResult.variantId).toBeTruthy()
+    expect(result.success).toBe(true)
+    expect(result.variantId).toBeTruthy()
   })
 
-  test('should generate scene background and save image', async () => {
-    // Create a scene first
+  test('should generate scene background', async ({ page }) => {
     const scene = await page.evaluate(async () => {
-      const api = (window as Window & { electronAPI: { scene: { create: (name: string, description?: string) => Promise<{ id: string; name: string }> } } }).electronAPI
-      return await api.scene.create('Test Scene', 'A test background scene for AI generation')
+      const api = (window as WindowWithAPI).electronAPI
+      return api.scene.create('Test Scene', 'AI generation test')
     })
 
-    expect(scene.id).toBeTruthy()
-    console.log('Created scene:', scene.id)
-
-    // Build a prompt for scene generation
     const promptParams = {
       type: 'scene' as const,
       style: 'anime' as const,
       scene: {
         name: 'Classroom',
         locationType: 'interior_school' as const,
-        setting: 'A typical Japanese high school classroom with wooden desks and large windows',
+        setting: 'A typical Japanese high school classroom',
         perspective: 'eye_level' as const
       },
       timeOfDay: 'afternoon' as const,
@@ -255,56 +187,34 @@ test.describe('AI Image Generation', () => {
       mood: 'peaceful' as const
     }
 
-    // Generate the scene background
     const result = await page.evaluate(async ({ sceneId, params }) => {
-      const api = (window as Window & { electronAPI: { scene: { generate: (sceneId: string, promptParams: unknown, settings?: unknown) => Promise<{ versionId: string; success: boolean; error?: string }> } } }).electronAPI
-      return await api.scene.generate(sceneId, params)
+      const api = (window as WindowWithAPI).electronAPI
+      return api.scene.generate(sceneId, params)
     }, { sceneId: scene.id, params: promptParams })
-
-    console.log('Scene generation result:', JSON.stringify(result, null, 2))
-
-    if (!result.success) {
-      console.error('Scene generation failed:', result.error)
-    }
 
     expect(result.success).toBe(true)
     expect(result.versionId).toBeTruthy()
 
-    // Verify the scene now has a version with an asset
-    const updatedScene = await page.evaluate(async (sceneId) => {
-      const api = (window as Window & { electronAPI: { scene: { get: (sceneId: string, includeVersions?: boolean) => Promise<{ id: string; name: string; currentVersion?: { id: string; asset?: { id: string; path: string } } } | null> } } }).electronAPI
-      return await api.scene.get(sceneId, true)
+    const updated = await page.evaluate(async (id) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.scene.get(id, true)
     }, scene.id)
 
-    console.log('Updated scene:', JSON.stringify({
-      id: updatedScene?.id,
-      hasCurrentVersion: !!updatedScene?.currentVersion,
-      hasAsset: !!updatedScene?.currentVersion?.asset,
-      assetPath: updatedScene?.currentVersion?.asset?.path
-    }, null, 2))
-
-    expect(updatedScene?.currentVersion).toBeTruthy()
-    expect(updatedScene?.currentVersion?.asset).toBeTruthy()
-    expect(updatedScene?.currentVersion?.asset?.path).toContain('scenes/')
+    expect(updated?.currentVersion?.asset?.path).toContain('scenes/')
   })
 
-  test('should handle prompt validation', async () => {
-    // Test with invalid params
-    const invalidResult = await page.evaluate(async () => {
-      const api = (window as Window & { electronAPI: { ai: { validatePrompt: (params: unknown) => Promise<{ valid: boolean; errors?: string[] }> } } }).electronAPI
-      return await api.ai.validatePrompt({
-        type: 'character_reference',
-        // Missing required fields
-      })
+  test('should validate prompt parameters', async ({ page }) => {
+    const invalid = await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.ai.validatePrompt({ type: 'character_reference' })
     })
 
-    expect(invalidResult.valid).toBe(false)
-    expect(invalidResult.errors).toBeDefined()
+    expect(invalid.valid).toBe(false)
+    expect(invalid.errors).toBeDefined()
 
-    // Test with valid params
-    const validResult = await page.evaluate(async () => {
-      const api = (window as Window & { electronAPI: { ai: { validatePrompt: (params: unknown) => Promise<{ valid: boolean; errors?: string[] }> } } }).electronAPI
-      return await api.ai.validatePrompt({
+    const valid = await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.ai.validatePrompt({
         type: 'character_reference',
         style: 'anime',
         character: {
@@ -317,14 +227,61 @@ test.describe('AI Image Generation', () => {
       })
     })
 
-    expect(validResult.valid).toBe(true)
+    expect(valid.valid).toBe(true)
   })
 
-  test('should verify generated files exist in project folder', async () => {
-    // Get the project path from the test directory
-    const projectPath = tempDir
+  test('should organize generated files in correct folders', async ({ page, tempDir }) => {
+    // Generate character, variants, and scene
+    await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
 
-    // Helper function to recursively list files
+      // Character with reference
+      const char = await api.character.create('Folder Test Char')
+      const genResult = await api.character.generateReference(char.id, {
+        type: 'character_reference',
+        style: 'anime',
+        character: {
+          name: 'Folder Test',
+          ageGroup: 'adult',
+          hairColor: 'silver',
+          hairStyle: 'long',
+          eyeColor: 'purple'
+        }
+      })
+
+      const updated = await api.character.get(char.id)
+      const versionId = updated?.currentVersion?.id
+
+      if (versionId) {
+        // Emotion variant
+        await api.variant.generate(versionId, 'emotion', 'Sad', {
+          type: 'sprite_variant',
+          style: 'anime',
+          variantType: 'emotion',
+          referenceDescription: 'test',
+          variant: { type: 'emotion', expression: 'sad', bodyFraming: 'face_only' }
+        })
+
+        // Action variant
+        await api.variant.generate(versionId, 'action', 'Run', {
+          type: 'sprite_variant',
+          style: 'anime',
+          variantType: 'action',
+          referenceDescription: 'test',
+          variant: { type: 'action', actionType: 'running', motion: 'dynamic', bodyFraming: 'full_body' }
+        })
+      }
+
+      // Scene
+      const scene = await api.scene.create('Folder Test Scene')
+      await api.scene.generate(scene.id, {
+        type: 'scene',
+        style: 'anime',
+        scene: { name: 'Test', locationType: 'exterior_nature', setting: 'Forest' }
+      })
+    })
+
+    // Helper to list files recursively
     async function listFiles(dir: string, prefix = ''): Promise<string[]> {
       const files: string[] = []
       try {
@@ -338,99 +295,47 @@ test.describe('AI Image Generation', () => {
             files.push(relativePath)
           }
         }
-      } catch {
-        // Directory doesn't exist
-      }
+      } catch { /* empty */ }
       return files
     }
 
-    // List all files in the project
-    const allFiles = await listFiles(projectPath)
-    console.log('All project files:', allFiles)
+    // Find project folder
+    const folders = await readdir(tempDir)
+    const projectFolder = folders.find(f => f.includes('AI') && f.includes('Test'))
+    expect(projectFolder).toBeTruthy()
 
-    // Find the project folder (could be 'AI Test Project' or 'AI_Test_Project')
-    const projectFolders = await readdir(projectPath)
-    const projectFolder = projectFolders.find(f => f.includes('AI') && f.includes('Test'))
+    const assetsPath = join(tempDir, projectFolder!, 'assets')
+    expect(existsSync(assetsPath)).toBe(true)
 
-    if (!projectFolder) {
-      console.log('No project folder found - skipping file verification')
-      return
-    }
+    const files = await listFiles(assetsPath)
 
-    // Check for assets directory structure
-    const assetsPath = join(projectPath, projectFolder, 'assets')
-    const assetsExist = existsSync(assetsPath)
-    console.log(`Assets directory (${assetsPath}) exists: ${assetsExist}`)
+    // Verify folder structure
+    const sceneImages = files.filter(f => f.includes('images/scenes/'))
+    const characterImages = files.filter(f => f.includes('images/characters/') && !f.includes('/emotions/') && !f.includes('/actions/'))
+    const emotionImages = files.filter(f => f.includes('/emotions/'))
+    const actionImages = files.filter(f => f.includes('/actions/'))
 
-    expect(assetsExist).toBe(true)
-
-    const assetFiles = await listFiles(assetsPath)
-    console.log('Asset files:', assetFiles)
-
-    // Verify scene images are in correct subfolder
-    const sceneImages = assetFiles.filter(f => f.includes('images/scenes/'))
-    console.log('Scene images:', sceneImages)
     expect(sceneImages.length).toBeGreaterThan(0)
-
-    // Verify character images are in correct subfolder
-    const characterImages = assetFiles.filter(f => f.includes('images/characters/') && !f.includes('/emotions/') && !f.includes('/actions/'))
-    console.log('Character reference images:', characterImages)
     expect(characterImages.length).toBeGreaterThan(0)
-
-    // Verify emotion variants are in emotions subfolder
-    const emotionImages = assetFiles.filter(f => f.includes('/emotions/'))
-    console.log('Emotion variant images:', emotionImages)
     expect(emotionImages.length).toBeGreaterThan(0)
-
-    // Verify action variants are in actions subfolder
-    const actionImages = assetFiles.filter(f => f.includes('/actions/'))
-    console.log('Action variant images:', actionImages)
     expect(actionImages.length).toBeGreaterThan(0)
 
-    // Verify all images are PNG files and have content
-    const allImages = [...sceneImages, ...characterImages, ...emotionImages, ...actionImages]
-    for (const imagePath of allImages) {
-      expect(imagePath.endsWith('.png')).toBe(true)
-      const fullPath = join(assetsPath, imagePath)
-      const stats = await stat(fullPath)
+    // All images should be PNGs with content
+    for (const file of [...sceneImages, ...characterImages, ...emotionImages, ...actionImages]) {
+      expect(file.endsWith('.png')).toBe(true)
+      const stats = await stat(join(assetsPath, file))
       expect(stats.size).toBeGreaterThan(0)
-      console.log(`✓ ${imagePath} (${stats.size} bytes)`)
     }
   })
 })
 
-test.describe('AI Service Status (Always Run)', () => {
-  let app: ElectronApplication
-  let page: Page
-
-  test.beforeAll(async () => {
-    const mainPath = join(__dirname, '../../out/main/index.js')
-
-    app = await electron.launch({
-      args: [mainPath],
-      env: {
-        ...process.env,
-        NODE_ENV: 'test'
-      }
-    })
-
-    page = await app.firstWindow()
-    await page.waitForSelector('[data-theme]', { timeout: 30000 })
-  })
-
-  test.afterAll(async () => {
-    await app.close()
-  })
-
-  test('should report AI service status', async () => {
+test.describe('AI Service Status', () => {
+  test('should report AI service status', async ({ page }) => {
     const status = await page.evaluate(async () => {
-      const api = (window as Window & { electronAPI: { ai: { getStatus: () => Promise<{ available: boolean; hasApiKey: boolean; provider: string; model: string }> } } }).electronAPI
-      return await api.ai.getStatus()
+      const api = (window as WindowWithAPI).electronAPI
+      return api.ai.getStatus()
     })
 
-    console.log('AI Service Status:', status)
-
-    // These properties should always exist
     expect(status).toHaveProperty('available')
     expect(status).toHaveProperty('hasApiKey')
     expect(status).toHaveProperty('provider')

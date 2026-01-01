@@ -2,89 +2,50 @@
  * App E2E Tests
  *
  * Tests core app startup and graceful degradation.
+ * These tests run in parallel with other test files.
  */
 
-import { test, expect, ElectronApplication, Page } from '@playwright/test'
+import { test, expect, getLaunchOptions, waitForAppReady } from './fixtures'
 import { _electron as electron } from '@playwright/test'
-import { join, dirname } from 'path'
-import { fileURLToPath } from 'url'
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
 
 test.describe('App Startup', () => {
-  let app: ElectronApplication
-  let page: Page
-
-  test.beforeAll(async () => {
-    const mainPath = join(__dirname, '../../out/main/index.js')
-
-    app = await electron.launch({
-      args: [mainPath],
-      env: {
-        ...process.env,
-        NODE_ENV: 'test'
-      }
-    })
-
-    page = await app.firstWindow()
-    await page.waitForSelector('[data-theme]', { timeout: 30000 })
-  })
-
-  test.afterAll(async () => {
-    await app.close()
-  })
-
-  test('should launch and display home view', async () => {
+  test('should launch and display home view', async ({ app, page }) => {
     // App should launch with a window
-    const windows = app.windows()
-    expect(windows.length).toBeGreaterThan(0)
+    expect(app.windows().length).toBeGreaterThan(0)
 
-    // Should show home view
-    const welcome = page.locator('text=Welcome to VN Forge')
-    await expect(welcome).toBeVisible()
+    // Should show home view with VN Forge heading
+    await expect(page.locator('h1:has-text("VN Forge")')).toBeVisible()
 
     // Should have correct title
-    const title = await page.title()
-    expect(title).toContain('VN Forge')
+    expect(await page.title()).toContain('VN Forge')
   })
 
-  test('should display version and be ready for user interaction', async () => {
-    // Version badge should show valid semver
-    const badge = page.locator('.badge').first()
-    const text = await badge.textContent()
-    expect(text).toMatch(/^v\d+\.\d+\.\d+$/)
+  test('should display version and be ready for interaction', async ({ page }) => {
+    // Version should be shown somewhere on the page
+    await expect(page.locator('text=/v\\d+\\.\\d+\\.\\d+/').first()).toBeVisible()
 
-    // App should be ready for input (name field accessible)
-    const nameInput = page.locator('input[placeholder="My Visual Novel"]')
-    await expect(nameInput).toBeEnabled()
+    // App should be ready for input (New Project button accessible)
+    await expect(page.locator('button:has-text("New Project")')).toBeEnabled()
   })
-})
 
-test.describe('App without API Keys', () => {
-  test('should start gracefully without .env file', async () => {
+  test('should start gracefully without API keys', async () => {
     // PRD requirement: "App runs with or without .env"
-    const mainPath = join(__dirname, '../../out/main/index.js')
-
     const testApp = await electron.launch({
-      args: [mainPath],
-      env: {
-        NODE_ENV: 'test',
-        PATH: process.env.PATH
-      }
+      ...getLaunchOptions(),
+      env: { NODE_ENV: 'test', PATH: process.env.PATH }
     })
 
-    const testPage = await testApp.firstWindow()
-    await testPage.waitForSelector('[data-theme]', { timeout: 30000 })
+    try {
+      const testPage = await testApp.firstWindow()
+      await waitForAppReady(testPage)
 
-    // App should work without API keys
-    const welcome = testPage.locator('text=Welcome to VN Forge')
-    await expect(welcome).toBeVisible()
+      // App should work without API keys - shows VN Forge heading
+      await expect(testPage.locator('h1:has-text("VN Forge")')).toBeVisible()
 
-    // No error dialogs should appear on startup
-    const errorAlerts = testPage.locator('.alert-error')
-    await expect(errorAlerts).toHaveCount(0)
-
-    await testApp.close()
+      // No error dialogs on startup
+      await expect(testPage.locator('.alert-error')).toHaveCount(0)
+    } finally {
+      await testApp.close()
+    }
   })
 })

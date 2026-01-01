@@ -1,11 +1,67 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useProjectStore } from '@/stores/projectStore'
+import { useCharacterStore } from '@/stores/characterStore'
+import { useSceneStore } from '@/stores/sceneStore'
 
 const route = useRoute()
 const router = useRouter()
 const projectStore = useProjectStore()
+const characterStore = useCharacterStore()
+const sceneStore = useSceneStore()
+
+/** Load assets on mount when project is open */
+onMounted(async () => {
+  if (projectStore.isProjectOpen) {
+    await loadAssetCounts()
+  }
+})
+
+/** Reload when project changes */
+watch(() => projectStore.isProjectOpen, async (isOpen) => {
+  if (isOpen) {
+    await loadAssetCounts()
+  }
+})
+
+/** Load character and scene counts */
+async function loadAssetCounts(): Promise<void> {
+  await Promise.all([
+    characterStore.fetchCharacters({}, 1, 100),
+    sceneStore.fetchScenes({}, 1, 100)
+  ])
+}
+
+/** Project checklist items */
+const checklistItems = computed(() => [
+  {
+    label: 'Create a character',
+    done: characterStore.characterCount > 0,
+    route: '/characters'
+  },
+  {
+    label: 'Generate reference sheet',
+    done: characterStore.charactersWithReference.length > 0,
+    route: '/characters'
+  },
+  {
+    label: 'Create a scene',
+    done: sceneStore.sceneCount > 0,
+    route: '/scenes'
+  },
+  {
+    label: 'Generate background',
+    done: sceneStore.scenesWithImage.length > 0,
+    route: '/scenes'
+  }
+])
+
+/** Completed checklist count */
+const completedCount = computed(() => checklistItems.value.filter(item => item.done).length)
+
+/** Progress percentage */
+const progressPercent = computed(() => Math.round((completedCount.value / checklistItems.value.length) * 100))
 
 /** Navigation items */
 const navItems = [
@@ -112,6 +168,52 @@ const isProjectOpen = computed(() => projectStore.isProjectOpen)
           </div>
         </button>
       </nav>
+
+      <!-- Project Progress Checklist -->
+      <div class="px-3 py-2 border-t border-base-300">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium opacity-70">Project Setup</span>
+          <span class="text-xs font-medium" :class="progressPercent === 100 ? 'text-success' : 'text-primary'">
+            {{ progressPercent }}%
+          </span>
+        </div>
+        <progress
+          class="progress w-full h-1.5"
+          :class="progressPercent === 100 ? 'progress-success' : 'progress-primary'"
+          :value="completedCount"
+          :max="checklistItems.length"
+        ></progress>
+        <ul class="mt-2 space-y-1">
+          <li
+            v-for="(item, index) in checklistItems"
+            :key="index"
+            class="flex items-center gap-2 text-xs cursor-pointer hover:opacity-80 transition-opacity"
+            @click="navigateTo(item.route)"
+          >
+            <svg
+              v-if="item.done"
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-3.5 w-3.5 text-success flex-shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+            <svg
+              v-else
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-3.5 w-3.5 opacity-30 flex-shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span :class="item.done ? 'line-through opacity-50' : ''">{{ item.label }}</span>
+          </li>
+        </ul>
+      </div>
 
       <!-- Bottom actions -->
       <div class="p-3 border-t border-base-300 space-y-2">

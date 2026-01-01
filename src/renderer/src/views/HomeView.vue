@@ -63,9 +63,9 @@ async function createProject(): Promise<void> {
     projectDescription.value = ''
     showCreateForm.value = false
 
-    // Navigate to project workspace after a brief delay
+    // Navigate to project dashboard after a brief delay
     setTimeout(() => {
-      router.push({ name: 'characters' })
+      router.push({ name: 'project' })
     }, 500)
   } catch (error) {
     console.error('Failed to create project:', error)
@@ -93,7 +93,7 @@ async function browseForProject(): Promise<void> {
 async function openProjectByPath(path: string): Promise<void> {
   try {
     await projectStore.openProject(path)
-    router.push({ name: 'characters' })
+    router.push({ name: 'project' })
   } catch (error) {
     console.error('Failed to open project:', error)
   }

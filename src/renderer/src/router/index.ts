@@ -3,6 +3,7 @@ import type { RouteRecordRaw } from 'vue-router'
 
 // Views (lazy loaded)
 const HomeView = () => import('@/views/HomeView.vue')
+const ProjectDashboardView = () => import('@/views/project/ProjectDashboardView.vue')
 const CharacterListView = () => import('@/views/characters/CharacterListView.vue')
 const CharacterDetailView = () => import('@/views/characters/CharacterDetailView.vue')
 const ScenesView = () => import('@/views/scenes/ScenesView.vue')
@@ -18,6 +19,17 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: 'Home',
       requiresProject: false
+    }
+  },
+
+  // Project dashboard
+  {
+    path: '/project',
+    name: 'project',
+    component: ProjectDashboardView,
+    meta: {
+      title: 'Dashboard',
+      requiresProject: true
     }
   },
 

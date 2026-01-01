@@ -3,17 +3,20 @@ import { ref, computed } from 'vue'
 import type {
   SpriteVariantWithDetails,
   SpriteVariantType,
-  SpriteVariantPromptParams
+  SpriteVariantPromptParams,
+  Expression,
+  ActionType,
+  BodyFraming,
+  OutfitVariant,
+  EmotionVariant,
+  ActionVariant
 } from '@shared/types'
-import { useProjectStore } from '@/stores/projectStore'
 
 const props = defineProps<{
   characterVersionId: string
   variants: SpriteVariantWithDetails[]
   isGenerating?: boolean
 }>()
-
-const projectStore = useProjectStore()
 
 const emit = defineEmits<{
   generate: [
@@ -26,14 +29,76 @@ const emit = defineEmits<{
 }>()
 
 /** Active tab */
-const activeTab = ref<SpriteVariantType>('outfit')
+const activeTab = ref<SpriteVariantType>('emotion')
 
 /** New variant form state */
 const showNewForm = ref(false)
 const newName = ref('')
-const newDescription = ref('')
+const newCustomPrompt = ref('')
 const newSeed = ref<number | undefined>(undefined)
 const useSeed = ref(false)
+
+/** Body framing (shared across all variant types) */
+const bodyFraming = ref<BodyFraming>('half_body')
+
+/** Emotion-specific fields */
+const selectedExpression = ref<Expression>('neutral')
+const emotionIntensity = ref<'subtle' | 'normal' | 'intense'>('normal')
+
+/** Action-specific fields */
+const selectedAction = ref<ActionType>('idle')
+const actionMotion = ref<'static' | 'dynamic'>('static')
+const customActionDescription = ref('')
+
+/** Outfit-specific fields */
+const outfitStyle = ref<'casual' | 'formal' | 'school' | 'fantasy' | 'sci_fi' | 'custom'>('casual')
+const outfitTopwear = ref('')
+const outfitBottomwear = ref('')
+
+/** Predefined expressions */
+const expressions: { value: Expression; label: string }[] = [
+  { value: 'neutral', label: 'Neutral' },
+  { value: 'happy', label: 'Happy' },
+  { value: 'sad', label: 'Sad' },
+  { value: 'angry', label: 'Angry' },
+  { value: 'surprised', label: 'Surprised' },
+  { value: 'embarrassed', label: 'Embarrassed' },
+  { value: 'fearful', label: 'Fearful' },
+  { value: 'disgusted', label: 'Disgusted' },
+  { value: 'smirking', label: 'Smirking' },
+  { value: 'crying', label: 'Crying' },
+  { value: 'laughing', label: 'Laughing' },
+  { value: 'thinking', label: 'Thinking' },
+  { value: 'determined', label: 'Determined' },
+  { value: 'confused', label: 'Confused' }
+]
+
+/** Predefined actions */
+const actions: { value: ActionType; label: string }[] = [
+  { value: 'idle', label: 'Idle' },
+  { value: 'standing', label: 'Standing' },
+  { value: 'sitting', label: 'Sitting' },
+  { value: 'walking', label: 'Walking' },
+  { value: 'running', label: 'Running' },
+  { value: 'jumping', label: 'Jumping' },
+  { value: 'waving', label: 'Waving' },
+  { value: 'pointing', label: 'Pointing' },
+  { value: 'thinking', label: 'Thinking Pose' },
+  { value: 'reading', label: 'Reading' },
+  { value: 'writing', label: 'Writing' },
+  { value: 'eating', label: 'Eating' },
+  { value: 'fighting', label: 'Fighting' },
+  { value: 'casting', label: 'Casting Magic' },
+  { value: 'sleeping', label: 'Sleeping' },
+  { value: 'custom', label: 'Custom...' }
+]
+
+/** Body framing options */
+const bodyFramingOptions: { value: BodyFraming; label: string; icon: string }[] = [
+  { value: 'full_body', label: 'Full Body', icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 10c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z' },
+  { value: 'half_body', label: 'Half Body', icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z' },
+  { value: 'face_only', label: 'Face Only', icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3z' }
+]
 
 /** Variant type labels */
 const variantTypeLabels: Record<SpriteVariantType, string> = {
@@ -54,30 +119,28 @@ const filteredVariants = computed(() => {
   return props.variants.filter((v) => v.variant_type === activeTab.value)
 })
 
-/** Placeholder prompts by variant type */
-const promptPlaceholders: Record<SpriteVariantType, { name: string; description: string }> = {
-  outfit: {
-    name: 'e.g., School Uniform, Casual Wear, Battle Armor',
-    description: 'Describe the outfit details...'
-  },
-  emotion: {
-    name: 'e.g., Happy, Sad, Angry, Surprised',
-    description: 'Describe the emotional expression...'
-  },
-  action: {
-    name: 'e.g., Running, Attacking, Waving',
-    description: 'Describe the action pose...'
-  }
-}
-
 /** Get variant thumbnail URL */
 function getVariantThumbnail(variant: SpriteVariantWithDetails): string | null {
   if (variant.asset?.path) {
-    // Use custom asset:// protocol which is handled by main process
     return `asset://project/${variant.asset.path}`
   }
   return null
 }
+
+/** Computed name based on selected options */
+const autoGeneratedName = computed(() => {
+  switch (activeTab.value) {
+    case 'emotion':
+      return expressions.find(e => e.value === selectedExpression.value)?.label ?? ''
+    case 'action':
+      if (selectedAction.value === 'custom') {
+        return newName.value || 'Custom Action'
+      }
+      return actions.find(a => a.value === selectedAction.value)?.label ?? ''
+    default:
+      return newName.value
+  }
+})
 
 /** Switch tab */
 function switchTab(type: SpriteVariantType): void {
@@ -89,9 +152,18 @@ function switchTab(type: SpriteVariantType): void {
 /** Reset form */
 function resetForm(): void {
   newName.value = ''
-  newDescription.value = ''
+  newCustomPrompt.value = ''
   newSeed.value = undefined
   useSeed.value = false
+  bodyFraming.value = 'half_body'
+  selectedExpression.value = 'neutral'
+  emotionIntensity.value = 'normal'
+  selectedAction.value = 'idle'
+  actionMotion.value = 'static'
+  customActionDescription.value = ''
+  outfitStyle.value = 'casual'
+  outfitTopwear.value = ''
+  outfitBottomwear.value = ''
 }
 
 /** Show new variant form */
@@ -112,13 +184,56 @@ function generateRandomSeed(): void {
   useSeed.value = true
 }
 
+/** Build variant object based on active tab */
+function buildVariantObject(): OutfitVariant | EmotionVariant | ActionVariant {
+  const baseFraming = bodyFraming.value
+  const customPrompt = newCustomPrompt.value.trim() || undefined
+
+  switch (activeTab.value) {
+    case 'emotion':
+      return {
+        type: 'emotion',
+        expression: selectedExpression.value,
+        intensity: emotionIntensity.value,
+        bodyFraming: baseFraming,
+        customPrompt
+      }
+    case 'action':
+      return {
+        type: 'action',
+        actionType: selectedAction.value,
+        actionDescription: selectedAction.value === 'custom' ? customActionDescription.value.trim() : undefined,
+        motion: actionMotion.value,
+        bodyFraming: baseFraming,
+        customPrompt
+      }
+    case 'outfit':
+    default:
+      return {
+        type: 'outfit',
+        outfit: {
+          name: newName.value.trim() || 'Custom Outfit',
+          style: outfitStyle.value,
+          topwear: outfitTopwear.value.trim() || undefined,
+          bottomwear: outfitBottomwear.value.trim() || undefined
+        },
+        bodyFraming: baseFraming,
+        customPrompt
+      }
+  }
+}
+
 /** Handle generate */
 function handleGenerate(): void {
-  if (!newName.value.trim()) return
+  const name = activeTab.value === 'outfit' ? newName.value.trim() : autoGeneratedName.value
+  if (!name) return
 
   const params: SpriteVariantPromptParams = {
+    type: 'sprite_variant',
+    style: 'anime',
     variantType: activeTab.value,
-    description: newDescription.value.trim() || undefined
+    referenceDescription: '', // Will be filled from character
+    variant: buildVariantObject()
   }
 
   const settings: Record<string, unknown> = {}
@@ -129,12 +244,11 @@ function handleGenerate(): void {
   emit(
     'generate',
     activeTab.value,
-    newName.value.trim(),
+    name,
     params,
     Object.keys(settings).length > 0 ? settings : undefined
   )
 
-  // Reset form after submission
   showNewForm.value = false
   resetForm()
 }
@@ -143,6 +257,23 @@ function handleGenerate(): void {
 function handleDelete(variantId: string): void {
   emit('delete', variantId)
 }
+
+/** Check if form is valid */
+const isFormValid = computed(() => {
+  switch (activeTab.value) {
+    case 'emotion':
+      return !!selectedExpression.value
+    case 'action':
+      if (selectedAction.value === 'custom') {
+        return !!customActionDescription.value.trim()
+      }
+      return !!selectedAction.value
+    case 'outfit':
+      return !!newName.value.trim()
+    default:
+      return false
+  }
+})
 </script>
 
 <template>
@@ -155,7 +286,7 @@ function handleDelete(variantId: string): void {
     <!-- Tabs -->
     <div class="tabs tabs-boxed">
       <button
-        v-for="type in (['outfit', 'emotion', 'action'] as SpriteVariantType[])"
+        v-for="type in (['emotion', 'action', 'outfit'] as SpriteVariantType[])"
         :key="type"
         class="tab gap-2"
         :class="{ 'tab-active': activeTab === type }"
@@ -229,28 +360,189 @@ function handleDelete(variantId: string): void {
       <div class="space-y-4">
         <h4 class="font-medium">New {{ variantTypeLabels[activeTab].slice(0, -1) }}</h4>
 
-        <!-- Name -->
+        <!-- Body Framing (shared) -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text">Name <span class="text-error">*</span></span>
+            <span class="label-text">Body Framing</span>
           </label>
-          <input
-            v-model="newName"
-            type="text"
-            :placeholder="promptPlaceholders[activeTab].name"
-            class="input input-bordered input-sm w-full"
-            :disabled="isGenerating"
-          />
+          <div class="flex gap-2">
+            <label
+              v-for="option in bodyFramingOptions"
+              :key="option.value"
+              class="flex-1 cursor-pointer"
+            >
+              <input
+                v-model="bodyFraming"
+                type="radio"
+                :value="option.value"
+                class="hidden peer"
+                :disabled="isGenerating"
+              />
+              <div class="btn btn-sm w-full peer-checked:btn-primary peer-checked:text-primary-content">
+                {{ option.label }}
+              </div>
+            </label>
+          </div>
         </div>
 
-        <!-- Description -->
+        <!-- Emotion-specific fields -->
+        <template v-if="activeTab === 'emotion'">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Expression <span class="text-error">*</span></span>
+            </label>
+            <select
+              v-model="selectedExpression"
+              class="select select-bordered select-sm w-full"
+              :disabled="isGenerating"
+            >
+              <option v-for="expr in expressions" :key="expr.value" :value="expr.value">
+                {{ expr.label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Intensity</span>
+            </label>
+            <div class="flex gap-2">
+              <label v-for="level in ['subtle', 'normal', 'intense']" :key="level" class="flex-1 cursor-pointer">
+                <input
+                  v-model="emotionIntensity"
+                  type="radio"
+                  :value="level"
+                  class="hidden peer"
+                  :disabled="isGenerating"
+                />
+                <div class="btn btn-sm w-full peer-checked:btn-secondary peer-checked:text-secondary-content capitalize">
+                  {{ level }}
+                </div>
+              </label>
+            </div>
+          </div>
+        </template>
+
+        <!-- Action-specific fields -->
+        <template v-if="activeTab === 'action'">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Action <span class="text-error">*</span></span>
+            </label>
+            <select
+              v-model="selectedAction"
+              class="select select-bordered select-sm w-full"
+              :disabled="isGenerating"
+            >
+              <option v-for="action in actions" :key="action.value" :value="action.value">
+                {{ action.label }}
+              </option>
+            </select>
+          </div>
+
+          <div v-if="selectedAction === 'custom'" class="form-control">
+            <label class="label">
+              <span class="label-text">Custom Action Description <span class="text-error">*</span></span>
+            </label>
+            <input
+              v-model="customActionDescription"
+              type="text"
+              placeholder="e.g., Dancing gracefully, Stretching arms..."
+              class="input input-bordered input-sm w-full"
+              :disabled="isGenerating"
+            />
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Motion Style</span>
+            </label>
+            <div class="flex gap-2">
+              <label v-for="motion in ['static', 'dynamic']" :key="motion" class="flex-1 cursor-pointer">
+                <input
+                  v-model="actionMotion"
+                  type="radio"
+                  :value="motion"
+                  class="hidden peer"
+                  :disabled="isGenerating"
+                />
+                <div class="btn btn-sm w-full peer-checked:btn-secondary peer-checked:text-secondary-content capitalize">
+                  {{ motion }}
+                </div>
+              </label>
+            </div>
+          </div>
+        </template>
+
+        <!-- Outfit-specific fields -->
+        <template v-if="activeTab === 'outfit'">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Outfit Name <span class="text-error">*</span></span>
+            </label>
+            <input
+              v-model="newName"
+              type="text"
+              placeholder="e.g., School Uniform, Casual Wear, Battle Armor"
+              class="input input-bordered input-sm w-full"
+              :disabled="isGenerating"
+            />
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Style</span>
+            </label>
+            <select
+              v-model="outfitStyle"
+              class="select select-bordered select-sm w-full"
+              :disabled="isGenerating"
+            >
+              <option value="casual">Casual</option>
+              <option value="formal">Formal</option>
+              <option value="school">School</option>
+              <option value="fantasy">Fantasy</option>
+              <option value="sci_fi">Sci-Fi</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="form-control">
+              <label class="label">
+                <span class="label-text">Topwear</span>
+              </label>
+              <input
+                v-model="outfitTopwear"
+                type="text"
+                placeholder="e.g., White shirt"
+                class="input input-bordered input-sm w-full"
+                :disabled="isGenerating"
+              />
+            </div>
+            <div class="form-control">
+              <label class="label">
+                <span class="label-text">Bottomwear</span>
+              </label>
+              <input
+                v-model="outfitBottomwear"
+                type="text"
+                placeholder="e.g., Blue jeans"
+                class="input input-bordered input-sm w-full"
+                :disabled="isGenerating"
+              />
+            </div>
+          </div>
+        </template>
+
+        <!-- Custom Prompt (shared) -->
         <div class="form-control">
           <label class="label">
-            <span class="label-text">Description</span>
+            <span class="label-text">Additional Details (Optional)</span>
           </label>
           <textarea
-            v-model="newDescription"
-            :placeholder="promptPlaceholders[activeTab].description"
+            v-model="newCustomPrompt"
+            placeholder="Add custom prompt details to enhance the generation..."
             class="textarea textarea-bordered textarea-sm h-16"
             :disabled="isGenerating"
           ></textarea>
@@ -299,7 +591,7 @@ function handleDelete(variantId: string): void {
           <button
             type="button"
             class="btn btn-primary btn-sm"
-            :disabled="isGenerating || !newName.trim()"
+            :disabled="isGenerating || !isFormValid"
             @click="handleGenerate"
           >
             <span v-if="isGenerating" class="loading loading-spinner loading-sm"></span>

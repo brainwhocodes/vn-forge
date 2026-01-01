@@ -236,6 +236,30 @@ watch(sceneId, () => {
             </div>
           </div>
 
+          <!-- Next Steps -->
+          <div class="mt-4 p-4 bg-secondary/10 rounded-lg border border-secondary/20">
+            <h4 class="font-medium text-secondary mb-2 flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+              Next Steps
+            </h4>
+            <!-- No background -->
+            <div v-if="!backgroundUrl" class="text-sm">
+              <p class="opacity-80 mb-2">Generate a background image for this scene.</p>
+              <button class="btn btn-secondary btn-sm" @click="showGenerationForm = true">
+                Generate Background
+              </button>
+            </div>
+            <!-- Has background -->
+            <div v-else class="text-sm">
+              <p class="opacity-80 mb-2">This scene is ready! Add characters to create a composition.</p>
+              <router-link to="/compositions" class="btn btn-secondary btn-sm">
+                Go to Compositions
+              </router-link>
+            </div>
+          </div>
+
           <!-- Generate button -->
           <button
             class="btn btn-primary w-full mt-4"

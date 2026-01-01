@@ -265,6 +265,37 @@ watch(characterId, () => {
               <span>{{ character.variantCount ?? 0 }}</span>
             </div>
           </div>
+
+          <!-- Next Steps -->
+          <div class="mt-6 p-4 bg-primary/10 rounded-lg border border-primary/20">
+            <h4 class="font-medium text-primary mb-2 flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+              Next Steps
+            </h4>
+            <!-- No reference sheet -->
+            <div v-if="!referenceSheetUrl" class="text-sm">
+              <p class="opacity-80 mb-2">Generate a reference sheet to unlock sprite variants.</p>
+              <button class="btn btn-primary btn-sm" @click="activeTab = 'reference'">
+                Generate Reference
+              </button>
+            </div>
+            <!-- Has reference, no variants -->
+            <div v-else-if="(character.variantCount ?? 0) === 0" class="text-sm">
+              <p class="opacity-80 mb-2">Create sprite variants for different emotions and poses.</p>
+              <button class="btn btn-primary btn-sm" @click="activeTab = 'variants'">
+                Create Variants
+              </button>
+            </div>
+            <!-- Has variants -->
+            <div v-else class="text-sm">
+              <p class="opacity-80 mb-2">This character is ready for compositions!</p>
+              <router-link to="/compositions" class="btn btn-primary btn-sm">
+                Go to Compositions
+              </router-link>
+            </div>
+          </div>
         </div>
 
         <!-- Right panel - Tabs -->

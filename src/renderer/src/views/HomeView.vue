@@ -12,16 +12,24 @@ const projectPath = ref('')
 const projectDescription = ref('')
 
 /** UI state */
-const showAdvanced = ref(false)
+const showCreateForm = ref(false)
 const successMessage = ref<string | null>(null)
 
 /** Format date for display */
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr)
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+
+  if (diffDays === 0) return 'Today'
+  if (diffDays === 1) return 'Yesterday'
+  if (diffDays < 7) return `${diffDays} days ago`
+
   return date.toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
-    year: 'numeric'
+    year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
   })
 }
 
@@ -47,20 +55,19 @@ async function createProject(): Promise<void> {
       projectDescription.value || undefined
     )
 
-    // Show success and navigate
-    successMessage.value = `Project "${project.name}" created successfully!`
+    successMessage.value = `Project "${project.name}" created!`
 
     // Clear form
     projectName.value = ''
     projectPath.value = ''
     projectDescription.value = ''
+    showCreateForm.value = false
 
     // Navigate to project workspace after a brief delay
     setTimeout(() => {
       router.push({ name: 'characters' })
     }, 500)
   } catch (error) {
-    // Error is handled by store
     console.error('Failed to create project:', error)
   }
 }
@@ -76,11 +83,8 @@ async function browseForProject(): Promise<void> {
   })
 
   if (files && files.length > 0) {
-    // Extract directory from file path (the .vnforge marker file)
     const filePath = files[0]
-    // The project path is the directory containing .vnforge
     const projectPath = filePath.replace(/[/\\]\.vnforge$/, '')
-
     await openProjectByPath(projectPath)
   }
 }
@@ -89,17 +93,10 @@ async function browseForProject(): Promise<void> {
 async function openProjectByPath(path: string): Promise<void> {
   try {
     await projectStore.openProject(path)
-
-    // Navigate to project workspace
     router.push({ name: 'characters' })
   } catch (error) {
     console.error('Failed to open project:', error)
   }
-}
-
-/** Open recent project */
-async function openRecentProject(path: string): Promise<void> {
-  await openProjectByPath(path)
 }
 
 /** Dismiss error */
@@ -112,237 +109,282 @@ function dismissSuccess(): void {
   successMessage.value = null
 }
 
+/** Cancel create form */
+function cancelCreate(): void {
+  showCreateForm.value = false
+  projectName.value = ''
+  projectPath.value = ''
+  projectDescription.value = ''
+}
+
 /** Load initial data */
 onMounted(async () => {
-  // Fetch recent projects
   await projectStore.fetchRecentProjects()
-
-  // Check if a project is already open
   await projectStore.fetchCurrentProject()
 })
 </script>
 
 <template>
-  <div class="flex-1 flex items-center justify-center p-8">
-    <div class="max-w-2xl w-full">
-      <!-- Welcome header -->
-      <div class="text-center mb-12">
-        <h1 class="text-4xl font-bold text-primary mb-4">Welcome to VN Forge</h1>
-        <p class="text-lg opacity-70">
-          Create stunning visual novels with AI-powered tools
-        </p>
+  <div class="min-h-full bg-gradient-to-br from-base-300 via-base-100 to-base-200">
+    <div class="flex-1 flex flex-col items-center justify-center p-8 min-h-full">
+      <!-- Floating alerts -->
+      <div class="fixed top-4 right-4 z-50 flex flex-col gap-2">
+        <div
+          v-if="successMessage"
+          class="alert alert-success shadow-lg animate-in slide-in-from-right"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+          </svg>
+          <span>{{ successMessage }}</span>
+          <button class="btn btn-ghost btn-xs btn-circle" @click="dismissSuccess">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div
+          v-if="projectStore.error"
+          class="alert alert-error shadow-lg"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span>{{ projectStore.error }}</span>
+          <button class="btn btn-ghost btn-xs btn-circle" @click="dismissError">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
       </div>
 
-      <!-- Success toast -->
-      <div v-if="successMessage" class="alert alert-success mb-6">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-        </svg>
-        <span>{{ successMessage }}</span>
-        <button class="btn btn-ghost btn-xs" @click="dismissSuccess">Dismiss</button>
-      </div>
+      <div class="max-w-4xl w-full">
+        <!-- Hero header -->
+        <div class="text-center mb-12">
+          <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-primary/10 mb-6">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+          </div>
+          <h1 class="text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent mb-4">
+            VN Forge
+          </h1>
+          <p class="text-xl text-base-content/60 max-w-md mx-auto">
+            Create stunning visual novels with AI-powered character and scene generation
+          </p>
+        </div>
 
-      <!-- Error toast -->
-      <div v-if="projectStore.error" class="alert alert-error mb-6">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-        <span>{{ projectStore.error }}</span>
-        <button class="btn btn-ghost btn-xs" @click="dismissError">Dismiss</button>
-      </div>
-
-      <!-- Action cards -->
-      <div class="grid md:grid-cols-2 gap-6">
-        <!-- New Project Card -->
-        <div class="card bg-base-200 shadow-xl">
+        <!-- Create form overlay -->
+        <div
+          v-if="showCreateForm"
+          class="card bg-base-100 shadow-2xl border border-base-300 mb-8"
+        >
           <div class="card-body">
-            <h2 class="card-title">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-              New Project
-            </h2>
-            <p class="opacity-70">Start a new visual novel project from scratch</p>
-
-            <!-- Project form -->
-            <div class="form-control mt-4">
-              <label class="label">
-                <span class="label-text">Project Name <span class="text-error">*</span></span>
-              </label>
-              <input
-                v-model="projectName"
-                type="text"
-                placeholder="My Visual Novel"
-                class="input input-bordered w-full"
-                :disabled="projectStore.isCreating"
-              />
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="card-title text-2xl">Create New Project</h2>
+              <button class="btn btn-ghost btn-sm btn-circle" @click="cancelCreate">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
 
-            <div class="form-control mt-2">
-              <label class="label">
-                <span class="label-text">Location <span class="text-error">*</span></span>
-              </label>
-              <div class="join w-full">
+            <div class="grid md:grid-cols-2 gap-6">
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text font-medium">Project Name</span>
+                </label>
                 <input
-                  v-model="projectPath"
+                  v-model="projectName"
                   type="text"
-                  placeholder="Select folder..."
-                  class="input input-bordered join-item flex-1"
-                  readonly
-                />
-                <button
-                  class="btn btn-neutral join-item"
+                  placeholder="My Visual Novel"
+                  class="input input-bordered w-full"
                   :disabled="projectStore.isCreating"
-                  @click="selectProjectPath"
-                >
-                  Browse
-                </button>
+                  autofocus
+                />
+              </div>
+
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text font-medium">Location</span>
+                </label>
+                <div class="join w-full">
+                  <input
+                    v-model="projectPath"
+                    type="text"
+                    placeholder="Select folder..."
+                    class="input input-bordered join-item flex-1"
+                    readonly
+                  />
+                  <button
+                    class="btn btn-neutral join-item"
+                    :disabled="projectStore.isCreating"
+                    @click="selectProjectPath"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-control md:col-span-2">
+                <label class="label">
+                  <span class="label-text font-medium">Description</span>
+                  <span class="label-text-alt text-base-content/50">Optional</span>
+                </label>
+                <textarea
+                  v-model="projectDescription"
+                  class="textarea textarea-bordered h-20 resize-none"
+                  placeholder="A brief description of your visual novel..."
+                  :disabled="projectStore.isCreating"
+                ></textarea>
               </div>
             </div>
 
-            <!-- Advanced options toggle -->
-            <div class="form-control mt-3">
-              <label class="label cursor-pointer justify-start gap-2">
-                <input
-                  v-model="showAdvanced"
-                  type="checkbox"
-                  class="checkbox checkbox-sm"
-                />
-                <span class="label-text opacity-70">Show advanced options</span>
-              </label>
-            </div>
-
-            <!-- Advanced options -->
-            <div v-if="showAdvanced" class="form-control mt-2">
-              <label class="label">
-                <span class="label-text">Description</span>
-                <span class="label-text-alt opacity-60">Optional</span>
-              </label>
-              <textarea
-                v-model="projectDescription"
-                class="textarea textarea-bordered h-20"
-                placeholder="Brief description of your project..."
-                :disabled="projectStore.isCreating"
-              ></textarea>
-            </div>
-
-            <div class="card-actions justify-end mt-4">
+            <div class="card-actions justify-end mt-6 pt-4 border-t border-base-200">
+              <button class="btn btn-ghost" @click="cancelCreate">Cancel</button>
               <button
-                class="btn btn-primary"
+                class="btn btn-primary min-w-32"
                 :disabled="!projectName || !projectPath || projectStore.isCreating"
                 @click="createProject"
               >
                 <span v-if="projectStore.isCreating" class="loading loading-spinner loading-sm"></span>
+                <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
                 {{ projectStore.isCreating ? 'Creating...' : 'Create Project' }}
               </button>
             </div>
           </div>
         </div>
 
-        <!-- Open Project Card -->
-        <div class="card bg-base-200 shadow-xl">
-          <div class="card-body">
-            <h2 class="card-title">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z"
-                />
-              </svg>
-              Open Project
-            </h2>
-            <p class="opacity-70">Continue working on an existing project</p>
+        <!-- Main action buttons -->
+        <div v-else class="flex flex-col sm:flex-row gap-4 justify-center mb-12">
+          <button
+            class="btn btn-primary btn-lg gap-3 shadow-lg hover:shadow-xl transition-shadow"
+            @click="showCreateForm = true"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            New Project
+          </button>
+          <button
+            class="btn btn-outline btn-lg gap-3"
+            :disabled="projectStore.isOpening"
+            @click="browseForProject"
+          >
+            <span v-if="projectStore.isOpening" class="loading loading-spinner loading-sm"></span>
+            <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z" />
+            </svg>
+            {{ projectStore.isOpening ? 'Opening...' : 'Open Project' }}
+          </button>
+        </div>
 
-            <div class="flex-1 flex flex-col justify-center py-4">
-              <button
-                class="btn btn-outline btn-primary"
-                :disabled="projectStore.isOpening"
-                @click="browseForProject"
-              >
-                <span v-if="projectStore.isOpening" class="loading loading-spinner loading-sm"></span>
-                <svg
-                  v-else
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5 mr-2"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                  />
+        <!-- Recent projects -->
+        <div v-if="projectStore.recentProjects.length > 0 && !showCreateForm" class="mb-12">
+          <h3 class="text-sm font-medium text-base-content/50 uppercase tracking-wider mb-4 text-center">
+            Recent Projects
+          </h3>
+          <div class="grid gap-3 max-w-2xl mx-auto">
+            <button
+              v-for="project in projectStore.recentProjects.slice(0, 5)"
+              :key="project.path"
+              class="group flex items-center gap-4 p-4 rounded-xl bg-base-100 border border-base-300 hover:border-primary/50 hover:bg-base-100/80 transition-all text-left"
+              :disabled="projectStore.isOpening"
+              @click="openProjectByPath(project.path)"
+            >
+              <div class="flex-shrink-0 w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                 </svg>
-                {{ projectStore.isOpening ? 'Opening...' : 'Browse for Project' }}
-              </button>
-            </div>
-
-            <!-- Recent projects -->
-            <div class="divider text-xs opacity-50">Recent Projects</div>
-            <div v-if="projectStore.recentProjects.length === 0" class="text-center opacity-50 py-4">
-              <p class="text-sm">No recent projects</p>
-            </div>
-            <ul v-else class="menu menu-sm bg-base-300 rounded-lg max-h-40 overflow-auto">
-              <li v-for="project in projectStore.recentProjects" :key="project.path">
-                <a
-                  class="flex justify-between"
-                  @click="openRecentProject(project.path)"
-                >
-                  <div class="flex flex-col">
-                    <span class="font-medium">{{ project.name }}</span>
-                    <span class="text-xs opacity-60 truncate max-w-48">{{ project.path }}</span>
-                  </div>
-                  <span class="text-xs opacity-50">{{ formatDate(project.lastOpenedAt) }}</span>
-                </a>
-              </li>
-            </ul>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="font-semibold text-base-content group-hover:text-primary transition-colors">
+                  {{ project.name }}
+                </div>
+                <div class="text-sm text-base-content/50 truncate">
+                  {{ project.path }}
+                </div>
+              </div>
+              <div class="flex-shrink-0 text-sm text-base-content/40">
+                {{ formatDate(project.lastOpenedAt) }}
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-base-content/30 group-hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
           </div>
         </div>
-      </div>
 
-      <!-- Features preview -->
-      <div class="mt-12">
-        <h3 class="text-lg font-semibold mb-4 text-center">Features</h3>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div class="text-center p-4 rounded-lg bg-base-200">
-            <div class="text-2xl mb-2">🎭</div>
-            <div class="text-sm font-medium">Characters</div>
+        <!-- Features grid -->
+        <div v-if="!showCreateForm" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="group p-6 rounded-xl bg-base-100/50 border border-base-300 hover:border-primary/30 transition-all text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-purple-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+            </div>
+            <div class="font-medium">Characters</div>
+            <div class="text-xs text-base-content/50 mt-1">AI-generated sprites</div>
           </div>
-          <div class="text-center p-4 rounded-lg bg-base-200">
-            <div class="text-2xl mb-2">🎨</div>
-            <div class="text-sm font-medium">Scenes</div>
+
+          <div class="group p-6 rounded-xl bg-base-100/50 border border-base-300 hover:border-primary/30 transition-all text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <div class="font-medium">Scenes</div>
+            <div class="text-xs text-base-content/50 mt-1">Beautiful backgrounds</div>
           </div>
-          <div class="text-center p-4 rounded-lg bg-base-200">
-            <div class="text-2xl mb-2">🖼️</div>
-            <div class="text-sm font-medium">Compositions</div>
+
+          <div class="group p-6 rounded-xl bg-base-100/50 border border-base-300 hover:border-primary/30 transition-all text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-green-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+            </div>
+            <div class="font-medium">Compositions</div>
+            <div class="text-xs text-base-content/50 mt-1">Layer-based editor</div>
           </div>
-          <div class="text-center p-4 rounded-lg bg-base-200">
-            <div class="text-2xl mb-2">📖</div>
-            <div class="text-sm font-medium">Narrative</div>
+
+          <div class="group p-6 rounded-xl bg-base-100/50 border border-base-300 hover:border-primary/30 transition-all text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-orange-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+            </div>
+            <div class="font-medium">Narrative</div>
+            <div class="text-xs text-base-content/50 mt-1">Twine compatible</div>
           </div>
+        </div>
+
+        <!-- Footer -->
+        <div v-if="!showCreateForm" class="text-center mt-12 text-sm text-base-content/40">
+          <p>VN Forge v0.1.0</p>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+@keyframes slide-in-from-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-in {
+  animation: slide-in-from-right 0.3s ease-out;
+}
+</style>

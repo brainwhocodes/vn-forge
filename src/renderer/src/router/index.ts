@@ -5,6 +5,9 @@ import type { RouteRecordRaw } from 'vue-router'
 const HomeView = () => import('@/views/HomeView.vue')
 const CharacterListView = () => import('@/views/characters/CharacterListView.vue')
 const CharacterDetailView = () => import('@/views/characters/CharacterDetailView.vue')
+const ScenesView = () => import('@/views/scenes/ScenesView.vue')
+const CompositionsView = () => import('@/views/compositions/CompositionsView.vue')
+const NarrativeView = () => import('@/views/narrative/NarrativeView.vue')
 
 const routes: RouteRecordRaw[] = [
   {
@@ -12,7 +15,8 @@ const routes: RouteRecordRaw[] = [
     name: 'home',
     component: HomeView,
     meta: {
-      title: 'Home'
+      title: 'Home',
+      requiresProject: false
     }
   },
 
@@ -22,7 +26,8 @@ const routes: RouteRecordRaw[] = [
     name: 'characters',
     component: CharacterListView,
     meta: {
-      title: 'Characters'
+      title: 'Characters',
+      requiresProject: true
     }
   },
   {
@@ -30,16 +35,43 @@ const routes: RouteRecordRaw[] = [
     name: 'character-detail',
     component: CharacterDetailView,
     meta: {
-      title: 'Character'
+      title: 'Character',
+      requiresProject: true
     }
   },
 
-  // Future routes will be added here:
-  // - /project/:id - Project editor
-  // - /project/:id/scenes - Scene list
-  // - /project/:id/compositions - Composition editor
-  // - /project/:id/narrative - Narrative editor
-  // - /settings - App settings
+  // Scene routes
+  {
+    path: '/scenes',
+    name: 'scenes',
+    component: ScenesView,
+    meta: {
+      title: 'Scenes',
+      requiresProject: true
+    }
+  },
+
+  // Composition routes
+  {
+    path: '/compositions',
+    name: 'compositions',
+    component: CompositionsView,
+    meta: {
+      title: 'Compositions',
+      requiresProject: true
+    }
+  },
+
+  // Narrative routes
+  {
+    path: '/narrative',
+    name: 'narrative',
+    component: NarrativeView,
+    meta: {
+      title: 'Narrative',
+      requiresProject: true
+    }
+  },
 
   // Catch-all redirect
   {

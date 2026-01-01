@@ -1,10 +1,29 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useProjectStore } from '@/stores/projectStore'
+import MainLayout from '@/components/layout/MainLayout.vue'
 
+const route = useRoute()
 const projectStore = useProjectStore()
 const appVersion = ref<string>('')
 const isLoading = ref(true)
+
+/** Whether to show the sidebar layout */
+const showSidebar = computed(() => {
+  return projectStore.isProjectOpen && route.meta.requiresProject !== false
+})
+
+/** Watch route changes to sync project state when navigating to project routes */
+watch(
+  () => route.path,
+  async (newPath) => {
+    // When navigating to a route that requires a project, ensure we sync with backend
+    if (route.meta.requiresProject && !projectStore.isProjectOpen) {
+      await projectStore.fetchCurrentProject()
+    }
+  }
+)
 
 onMounted(async () => {
   try {
@@ -23,16 +42,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col" data-theme="vnforge-dark">
+  <div class="h-screen flex flex-col overflow-hidden" data-theme="vnforge-dark">
     <!-- Loading state -->
-    <div v-if="isLoading" class="flex items-center justify-center min-h-screen">
+    <div v-if="isLoading" class="flex items-center justify-center h-screen">
       <span class="loading loading-spinner loading-lg text-primary"></span>
     </div>
 
     <!-- Main content -->
     <template v-else>
       <!-- Header -->
-      <header class="navbar bg-base-200 border-b border-base-300">
+      <header class="navbar bg-base-200 border-b border-base-300 flex-shrink-0">
         <div class="flex-1">
           <span class="text-xl font-bold text-primary">VN Forge</span>
           <span class="ml-2 badge badge-ghost">v{{ appVersion }}</span>
@@ -58,19 +77,18 @@ onMounted(async () => {
         </div>
       </header>
 
-      <!-- Main content area -->
-      <main class="flex-1 flex">
-        <router-view />
-      </main>
+      <!-- Content area with optional sidebar -->
+      <div class="flex-1 flex overflow-hidden">
+        <!-- With sidebar (project open) -->
+        <MainLayout v-if="showSidebar">
+          <router-view />
+        </MainLayout>
 
-      <!-- Footer -->
-      <footer class="footer footer-center p-4 bg-base-200 text-base-content border-t border-base-300">
-        <div>
-          <p class="text-sm opacity-70">
-            VN Forge - Visual Novel Authoring Tool
-          </p>
-        </div>
-      </footer>
+        <!-- Without sidebar (home/no project) -->
+        <main v-else class="flex-1 flex flex-col overflow-auto">
+          <router-view />
+        </main>
+      </div>
     </template>
   </div>
 </template>

@@ -258,9 +258,30 @@ describe('PromptSchema', () => {
         referenceDescription: 'A warrior with armor',
         variant: {
           type: 'action',
-          action: 'swinging sword',
+          actionType: 'fighting',
           pose: 'dynamic attack stance',
           motion: 'dynamic'
+        }
+      }
+
+      const result = validateSpriteVariantPrompt(params)
+
+      expect(result.success).toBe(true)
+      expect(result.data?.variant.type).toBe('action')
+    })
+
+    it('should validate a custom action variant', () => {
+      const params = {
+        type: 'sprite_variant',
+        style: 'anime',
+        variantType: 'action',
+        referenceDescription: 'A dancer',
+        variant: {
+          type: 'action',
+          actionType: 'custom',
+          actionDescription: 'Dancing gracefully with flowing movements',
+          motion: 'dynamic',
+          bodyFraming: 'full_body'
         }
       }
 

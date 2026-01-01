@@ -277,6 +277,32 @@ export type Expression =
 // ============================================================================
 
 /**
+ * Body framing options for sprite variants
+ */
+export type BodyFraming = 'full_body' | 'half_body' | 'face_only'
+
+/**
+ * Predefined action types for action variants
+ */
+export type ActionType =
+  | 'idle'
+  | 'walking'
+  | 'running'
+  | 'sitting'
+  | 'standing'
+  | 'jumping'
+  | 'fighting'
+  | 'casting'
+  | 'pointing'
+  | 'waving'
+  | 'thinking'
+  | 'reading'
+  | 'writing'
+  | 'eating'
+  | 'sleeping'
+  | 'custom'
+
+/**
  * Parameters for sprite variant generation
  */
 export interface SpriteVariantPromptParams extends BasePromptParams {
@@ -290,6 +316,8 @@ export interface OutfitVariant {
   type: 'outfit'
   outfit: OutfitDescription
   pose?: string
+  bodyFraming?: BodyFraming
+  customPrompt?: string
 }
 
 export interface EmotionVariant {
@@ -297,13 +325,18 @@ export interface EmotionVariant {
   expression: Expression
   intensity?: 'subtle' | 'normal' | 'intense'
   bodyLanguage?: string
+  bodyFraming?: BodyFraming
+  customPrompt?: string
 }
 
 export interface ActionVariant {
   type: 'action'
-  action: string
-  pose: string
+  actionType: ActionType
+  actionDescription?: string // For 'custom' type or additional details
+  pose?: string
   motion?: 'static' | 'dynamic'
+  bodyFraming?: BodyFraming
+  customPrompt?: string
 }
 
 // ============================================================================

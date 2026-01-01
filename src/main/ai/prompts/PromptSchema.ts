@@ -161,10 +161,35 @@ export const CharacterPromptParamsSchema = BasePromptParamsSchema.extend({
 // Sprite Variant Schemas
 // ============================================================================
 
+export const BodyFramingSchema = z.enum(['full_body', 'half_body', 'face_only'])
+
+export const ActionTypeSchema = z.enum([
+  'idle',
+  'walking',
+  'running',
+  'sitting',
+  'standing',
+  'jumping',
+  'fighting',
+  'casting',
+  'pointing',
+  'waving',
+  'thinking',
+  'reading',
+  'writing',
+  'eating',
+  'sleeping',
+  'custom'
+])
+
+export const CustomPromptSchema = z.string().max(500).optional()
+
 export const OutfitVariantSchema = z.object({
   type: z.literal('outfit'),
   outfit: OutfitDescriptionSchema,
-  pose: z.string().max(200).optional()
+  pose: z.string().max(200).optional(),
+  bodyFraming: BodyFramingSchema.optional(),
+  customPrompt: CustomPromptSchema
 })
 
 export const EmotionIntensitySchema = z.enum(['subtle', 'normal', 'intense'])
@@ -173,16 +198,21 @@ export const EmotionVariantSchema = z.object({
   type: z.literal('emotion'),
   expression: ExpressionSchema,
   intensity: EmotionIntensitySchema.optional(),
-  bodyLanguage: z.string().max(200).optional()
+  bodyLanguage: z.string().max(200).optional(),
+  bodyFraming: BodyFramingSchema.optional(),
+  customPrompt: CustomPromptSchema
 })
 
 export const MotionSchema = z.enum(['static', 'dynamic'])
 
 export const ActionVariantSchema = z.object({
   type: z.literal('action'),
-  action: z.string().min(1).max(200),
-  pose: z.string().min(1).max(200),
-  motion: MotionSchema.optional()
+  actionType: ActionTypeSchema,
+  actionDescription: z.string().max(200).optional(),
+  pose: z.string().max(200).optional(),
+  motion: MotionSchema.optional(),
+  bodyFraming: BodyFramingSchema.optional(),
+  customPrompt: CustomPromptSchema
 })
 
 export const VariantSchema = z.discriminatedUnion('type', [

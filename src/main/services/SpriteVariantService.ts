@@ -182,7 +182,7 @@ export class SpriteVariantService {
           variant: {
             type: 'emotion',
             expression,
-            intensity: 'moderate'
+            intensity: 'normal'
           }
         }
       })
@@ -338,6 +338,22 @@ export class SpriteVariantService {
   ): string {
     const parts: string[] = []
 
+    // Body framing (applies to all variant types)
+    if ('bodyFraming' in variant && variant.bodyFraming) {
+      switch (variant.bodyFraming) {
+        case 'face_only':
+          parts.push('close-up portrait, focus on face, head and shoulders')
+          break
+        case 'half_body':
+          parts.push('half-body portrait, waist-up view')
+          break
+        case 'full_body':
+        default:
+          parts.push('full-body standing portrait')
+          break
+      }
+    }
+
     switch (variant.type) {
       case 'outfit': {
         if (variant.outfit) {
@@ -357,6 +373,9 @@ export class SpriteVariantService {
             parts.push(variant.outfit.accessories.join(', '))
           }
         }
+        if (variant.pose) {
+          parts.push(variant.pose)
+        }
         break
       }
 
@@ -372,7 +391,31 @@ export class SpriteVariantService {
       }
 
       case 'action': {
-        parts.push(variant.action)
+        // Use predefined action type descriptions
+        const actionDescriptions: Record<string, string> = {
+          idle: 'standing idle, relaxed pose',
+          walking: 'walking pose, mid-stride',
+          running: 'running pose, dynamic movement',
+          sitting: 'sitting down, seated pose',
+          standing: 'standing upright, neutral pose',
+          jumping: 'jumping in the air, dynamic leap',
+          fighting: 'combat stance, fighting pose',
+          casting: 'casting magic, magical gesture',
+          pointing: 'pointing gesture, arm extended',
+          waving: 'waving hand, friendly gesture',
+          thinking: 'thinking pose, hand on chin',
+          reading: 'reading a book, focused on text',
+          writing: 'writing, pen in hand',
+          eating: 'eating, holding food',
+          sleeping: 'sleeping, eyes closed, peaceful'
+        }
+
+        if (variant.actionType === 'custom' && variant.actionDescription) {
+          parts.push(variant.actionDescription)
+        } else if (variant.actionType && actionDescriptions[variant.actionType]) {
+          parts.push(actionDescriptions[variant.actionType])
+        }
+
         if (variant.pose) {
           parts.push(variant.pose)
         }
@@ -381,6 +424,11 @@ export class SpriteVariantService {
         }
         break
       }
+    }
+
+    // Custom prompt (applies to all variant types)
+    if ('customPrompt' in variant && variant.customPrompt) {
+      parts.push(variant.customPrompt)
     }
 
     return parts.join(', ')

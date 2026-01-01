@@ -290,7 +290,8 @@ export class CharacterService {
         characterId: version.character_id,
         versionId,
         generationParams
-      }
+      },
+      subfolder: `characters/${version.character_id}`
     }
     const storedAsset = await this.assetService.store(assetInput)
 
@@ -381,16 +382,24 @@ export class CharacterService {
   ): Promise<SpriteVariant> {
     let assetId: string | undefined
 
-    // Store image if provided - organized in per-character folder with variants subfolder
+    // Store image if provided - organized in per-character folder with type-specific subfolders
     if (imageData) {
       const version = await this.versionRepo.findById(characterVersionId)
       if (!version) {
         throw new Error(`Character version not found: ${characterVersionId}`)
       }
 
+      // Determine subfolder based on variant type:
+      // - emotions: characters/{id}/emotions/
+      // - actions: characters/{id}/actions/
+      // - outfits: characters/{id}/outfits/
+      const variantSubfolder = variantType === 'emotion' ? 'emotions'
+        : variantType === 'action' ? 'actions'
+        : 'outfits'
+
       const assetInput: AssetInput = {
         buffer: imageData,
-        filename: `${variantType}-${name}.png`,
+        filename: `${name}.png`,
         mimeType: 'image/png',
         metadata: {
           type: 'sprite_variant',
@@ -399,8 +408,8 @@ export class CharacterService {
           name,
           promptParams
         },
-        // Store in character-specific subfolder: assets/images/characters/{characterId}/variants/
-        subfolder: `characters/${version.character_id}/variants`
+        // Store in type-specific subfolder: assets/images/characters/{characterId}/{type}/
+        subfolder: `characters/${version.character_id}/${variantSubfolder}`
       }
       const storedAsset = await this.assetService.store(assetInput)
       assetId = storedAsset.id
@@ -458,17 +467,27 @@ export class CharacterService {
     const variant = await this.variantRepo.findById(variantId)
     if (!variant) return undefined
 
+    // Get version to determine character_id for subfolder
+    const version = await this.versionRepo.findById(variant.character_version_id)
+    if (!version) return undefined
+
+    // Determine subfolder based on variant type
+    const variantSubfolder = variant.variant_type === 'emotion' ? 'emotions'
+      : variant.variant_type === 'action' ? 'actions'
+      : 'outfits'
+
     // Store the image
     const assetInput: AssetInput = {
       buffer: imageData,
-      filename: `sprite-${variant.variant_type}-${variant.name}.png`,
+      filename: `${variant.name}.png`,
       mimeType: 'image/png',
       metadata: {
         type: 'sprite_variant',
         variantId,
         variantType: variant.variant_type,
         name: variant.name
-      }
+      },
+      subfolder: `characters/${version.character_id}/${variantSubfolder}`
     }
     const storedAsset = await this.assetService.store(assetInput)
 

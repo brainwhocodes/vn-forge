@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useSceneStore } from '@/stores/sceneStore'
 import { useProjectStore } from '@/stores/projectStore'
 import { SceneForm } from '@/components/scene'
+import Breadcrumbs from '@/components/ui/Breadcrumbs.vue'
 import type { ScenePromptParams } from '@shared/types/ai'
 
 const route = useRoute()
@@ -32,6 +33,13 @@ const generationParams = ref<Partial<ScenePromptParams>>({
 
 /** Current scene */
 const scene = computed(() => sceneStore.selectedScene)
+
+/** Breadcrumbs */
+const breadcrumbItems = computed(() => [
+  { label: 'Dashboard', path: '/project' },
+  { label: 'Scenes', path: '/scenes' },
+  { label: scene.value?.name ?? 'Scene' }
+])
 
 /** Current active version */
 const activeVersion = computed(() => {
@@ -173,6 +181,9 @@ watch(sceneId, () => {
     <template v-else>
       <!-- Header -->
       <header class="bg-base-200 border-b border-base-300 px-6 py-4">
+        <!-- Breadcrumbs -->
+        <Breadcrumbs :items="breadcrumbItems" class="mb-2" />
+
         <div class="flex items-center gap-4">
           <button class="btn btn-ghost btn-sm" @click="goBack">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

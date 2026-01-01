@@ -9,6 +9,7 @@ import {
   VariantNodeEditor,
   VersionTimeline
 } from '@/components/character'
+import Breadcrumbs from '@/components/ui/Breadcrumbs.vue'
 import type {
   CharacterPromptParams,
   SpriteVariantType,
@@ -38,6 +39,13 @@ const currentVariants = ref<SpriteVariantWithDetails[]>([])
 
 /** Current character */
 const character = computed(() => characterStore.selectedCharacter)
+
+/** Breadcrumbs */
+const breadcrumbItems = computed(() => [
+  { label: 'Dashboard', path: '/project' },
+  { label: 'Characters', path: '/characters' },
+  { label: character.value?.name ?? 'Character' }
+])
 
 /** Current active version */
 const activeVersion = computed(() => {
@@ -203,6 +211,9 @@ watch(characterId, () => {
     <template v-else>
       <!-- Header -->
       <header class="bg-base-200 border-b border-base-300 px-6 py-4">
+        <!-- Breadcrumbs -->
+        <Breadcrumbs :items="breadcrumbItems" class="mb-2" />
+
         <div class="flex items-center gap-4">
           <button class="btn btn-ghost btn-sm" @click="goBack">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

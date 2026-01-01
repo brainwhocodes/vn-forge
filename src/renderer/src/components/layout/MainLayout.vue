@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useProjectStore } from '@/stores/projectStore'
 import { useCharacterStore } from '@/stores/characterStore'
 import { useSceneStore } from '@/stores/sceneStore'
+import QuickSwitcher from '@/components/ui/QuickSwitcher.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -260,5 +261,8 @@ const isProjectOpen = computed(() => projectStore.isProjectOpen)
     <main class="flex-1 flex flex-col overflow-hidden bg-base-100">
       <slot />
     </main>
+
+    <!-- Quick Switcher (Cmd+K) -->
+    <QuickSwitcher />
   </div>
 </template>

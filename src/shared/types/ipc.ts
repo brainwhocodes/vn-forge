@@ -74,7 +74,29 @@ export const IPC_CHANNELS = {
   SCENE_DELETE: 'scene:delete',
   SCENE_GENERATE: 'scene:generate',
   SCENE_GET_VERSIONS: 'scene:get-versions',
-  SCENE_DELETE_VERSION: 'scene:delete-version'
+  SCENE_DELETE_VERSION: 'scene:delete-version',
+
+  // Narrative Management
+  NARRATIVE_PASSAGE_LIST: 'narrative:passage:list',
+  NARRATIVE_PASSAGE_GET: 'narrative:passage:get',
+  NARRATIVE_PASSAGE_CREATE: 'narrative:passage:create',
+  NARRATIVE_PASSAGE_UPDATE: 'narrative:passage:update',
+  NARRATIVE_PASSAGE_DELETE: 'narrative:passage:delete',
+  NARRATIVE_SET_START: 'narrative:set-start',
+  NARRATIVE_GET_TAGS: 'narrative:get-tags',
+  NARRATIVE_GET_GRAPH: 'narrative:get-graph',
+  NARRATIVE_VALIDATE: 'narrative:validate',
+
+  // Narrative Import/Export
+  NARRATIVE_IMPORT_TWEE: 'narrative:import-twee',
+  NARRATIVE_EXPORT_TWEE: 'narrative:export-twee',
+  NARRATIVE_EXPORT_JSON: 'narrative:export-json',
+
+  // Narrative Bindings
+  NARRATIVE_BINDING_LIST: 'narrative:binding:list',
+  NARRATIVE_BINDING_CREATE: 'narrative:binding:create',
+  NARRATIVE_BINDING_UPDATE: 'narrative:binding:update',
+  NARRATIVE_BINDING_DELETE: 'narrative:binding:delete'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

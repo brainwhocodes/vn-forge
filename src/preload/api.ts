@@ -34,7 +34,18 @@ import type {
   SceneVersionWithDetails,
   SceneListFilter,
   SceneListResult,
-  UpdateSceneInput
+  UpdateSceneInput,
+  Passage,
+  PassageWithDetails,
+  PassageListFilter,
+  PassageListResult,
+  NarrativeBinding,
+  BindingType,
+  TriggerPoint,
+  StoryData,
+  StoryGraph,
+  TweeExportOptions,
+  TweeExportResult
 } from '@shared/types'
 import type { ScenePromptParams } from '@shared/types/ai'
 import type {
@@ -424,6 +435,195 @@ export const electronAPI = {
       const response = await ipcRenderer.invoke(
         IPC_CHANNELS.SCENE_DELETE_VERSION,
         versionId
+      )
+      return handleResponse<boolean>(response)
+    }
+  },
+
+  // ==========================================================================
+  // Narrative Management
+  // ==========================================================================
+  narrative: {
+    async list(
+      filter?: PassageListFilter,
+      page?: number,
+      pageSize?: number
+    ): Promise<PassageListResult> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_PASSAGE_LIST,
+        filter,
+        page,
+        pageSize
+      )
+      return handleResponse<PassageListResult>(response)
+    },
+
+    async get(passageId: string, withDetails?: boolean): Promise<Passage | PassageWithDetails | null> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_PASSAGE_GET,
+        passageId,
+        withDetails
+      )
+      return handleResponse<Passage | PassageWithDetails | null>(response)
+    },
+
+    async create(
+      name: string,
+      content?: string,
+      tags?: string[],
+      isStart?: boolean
+    ): Promise<Passage> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_PASSAGE_CREATE,
+        name,
+        content,
+        tags,
+        isStart
+      )
+      return handleResponse<Passage>(response)
+    },
+
+    async update(
+      passageId: string,
+      updates: {
+        name?: string
+        content?: string
+        tags?: string[]
+        position?: { x: number; y: number }
+        isStart?: boolean
+      }
+    ): Promise<Passage | null> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_PASSAGE_UPDATE,
+        passageId,
+        updates
+      )
+      return handleResponse<Passage | null>(response)
+    },
+
+    async delete(passageId: string): Promise<boolean> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_PASSAGE_DELETE,
+        passageId
+      )
+      return handleResponse<boolean>(response)
+    },
+
+    async setStart(passageId: string): Promise<boolean> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_SET_START,
+        passageId
+      )
+      return handleResponse<boolean>(response)
+    },
+
+    async getTags(): Promise<string[]> {
+      const response = await ipcRenderer.invoke(IPC_CHANNELS.NARRATIVE_GET_TAGS)
+      return handleResponse<string[]>(response)
+    },
+
+    async getGraph(): Promise<StoryGraph> {
+      const response = await ipcRenderer.invoke(IPC_CHANNELS.NARRATIVE_GET_GRAPH)
+      return handleResponse<StoryGraph>(response)
+    },
+
+    async validate(): Promise<{
+      valid: boolean
+      issues: Array<{ passageId: string; passageName: string; message: string; severity: 'error' | 'warning' }>
+    }> {
+      const response = await ipcRenderer.invoke(IPC_CHANNELS.NARRATIVE_VALIDATE)
+      return handleResponse<{
+        valid: boolean
+        issues: Array<{ passageId: string; passageName: string; message: string; severity: 'error' | 'warning' }>
+      }>(response)
+    },
+
+    async importTwee(content: string): Promise<{
+      imported: number
+      errors: Array<{ line: number; message: string }>
+      warnings: Array<{ line: number; message: string }>
+    }> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_IMPORT_TWEE,
+        content
+      )
+      return handleResponse<{
+        imported: number
+        errors: Array<{ line: number; message: string }>
+        warnings: Array<{ line: number; message: string }>
+      }>(response)
+    },
+
+    async exportTwee(
+      storyData?: Partial<StoryData>,
+      options?: TweeExportOptions
+    ): Promise<TweeExportResult> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_EXPORT_TWEE,
+        storyData,
+        options
+      )
+      return handleResponse<TweeExportResult>(response)
+    },
+
+    async exportJson(storyData?: Partial<StoryData>): Promise<TweeExportResult> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_EXPORT_JSON,
+        storyData
+      )
+      return handleResponse<TweeExportResult>(response)
+    },
+
+    // Bindings
+    async listBindings(passageId: string): Promise<NarrativeBinding[]> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_BINDING_LIST,
+        passageId
+      )
+      return handleResponse<NarrativeBinding[]>(response)
+    },
+
+    async createBinding(
+      passageId: string,
+      bindingType: BindingType,
+      targetId: string,
+      triggerPoint?: TriggerPoint,
+      customTrigger?: string,
+      transitionType?: string
+    ): Promise<NarrativeBinding> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_BINDING_CREATE,
+        passageId,
+        bindingType,
+        targetId,
+        triggerPoint,
+        customTrigger,
+        transitionType
+      )
+      return handleResponse<NarrativeBinding>(response)
+    },
+
+    async updateBinding(
+      bindingId: string,
+      updates: {
+        targetId?: string
+        triggerPoint?: TriggerPoint
+        customTrigger?: string
+        transitionType?: string
+      }
+    ): Promise<NarrativeBinding | null> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_BINDING_UPDATE,
+        bindingId,
+        updates
+      )
+      return handleResponse<NarrativeBinding | null>(response)
+    },
+
+    async deleteBinding(bindingId: string): Promise<boolean> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.NARRATIVE_BINDING_DELETE,
+        bindingId
       )
       return handleResponse<boolean>(response)
     }

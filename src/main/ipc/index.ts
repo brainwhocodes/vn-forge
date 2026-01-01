@@ -14,6 +14,7 @@ import { registerJobHandlers } from './handlers/JobHandlers'
 import { registerAiHandlers } from './handlers/AiHandlers'
 import { registerCharacterHandlers } from './handlers/CharacterHandlers'
 import { registerSceneHandlers } from './handlers/SceneHandlers'
+import { registerNarrativeHandlers } from './handlers/NarrativeHandlers'
 import { registerHandler, registerVoidHandler } from './utils/HandlerUtils'
 
 /**
@@ -28,6 +29,7 @@ export function registerIpcHandlers(): void {
   registerAiHandlers()
   registerCharacterHandlers()
   registerSceneHandlers()
+  registerNarrativeHandlers()
 }
 
 // ==========================================================================

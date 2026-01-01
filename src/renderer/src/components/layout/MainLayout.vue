@@ -60,7 +60,7 @@ const isProjectOpen = computed(() => projectStore.isProjectOpen)
 </script>
 
 <template>
-  <div class="flex h-full">
+  <div class="flex w-full h-full">
     <!-- Sidebar -->
     <aside class="w-64 bg-base-200 border-r border-base-300 flex flex-col">
       <!-- Project header -->

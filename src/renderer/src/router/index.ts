@@ -6,6 +6,7 @@ const HomeView = () => import('@/views/HomeView.vue')
 const CharacterListView = () => import('@/views/characters/CharacterListView.vue')
 const CharacterDetailView = () => import('@/views/characters/CharacterDetailView.vue')
 const ScenesView = () => import('@/views/scenes/ScenesView.vue')
+const SceneDetailView = () => import('@/views/scenes/SceneDetailView.vue')
 const CompositionsView = () => import('@/views/compositions/CompositionsView.vue')
 const NarrativeView = () => import('@/views/narrative/NarrativeView.vue')
 
@@ -47,6 +48,15 @@ const routes: RouteRecordRaw[] = [
     component: ScenesView,
     meta: {
       title: 'Scenes',
+      requiresProject: true
+    }
+  },
+  {
+    path: '/scenes/:sceneId',
+    name: 'scene-detail',
+    component: SceneDetailView,
+    meta: {
+      title: 'Scene',
       requiresProject: true
     }
   },

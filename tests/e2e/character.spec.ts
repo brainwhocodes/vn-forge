@@ -144,13 +144,13 @@ test.describe('Character Management Flow', () => {
 
     expect(deleted).toBe(true)
 
-    // Verify it's gone
+    // Verify it's gone (IPC serialization may convert null to undefined)
     const result = await page.evaluate(async (charId) => {
       const api = (window as Window & { electronAPI: { character: { get: (id: string) => Promise<unknown> } } }).electronAPI
       return await api.character.get(charId)
     }, charToDelete.id)
 
-    expect(result).toBeNull()
+    expect(result == null).toBe(true) // Handles both null and undefined
   })
 })
 

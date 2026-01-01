@@ -64,7 +64,17 @@ export const IPC_CHANNELS = {
   VARIANT_LIST: 'variant:list',
   VARIANT_GET: 'variant:get',
   VARIANT_GENERATE: 'variant:generate',
-  VARIANT_DELETE: 'variant:delete'
+  VARIANT_DELETE: 'variant:delete',
+
+  // Scene Management
+  SCENE_LIST: 'scene:list',
+  SCENE_GET: 'scene:get',
+  SCENE_CREATE: 'scene:create',
+  SCENE_UPDATE: 'scene:update',
+  SCENE_DELETE: 'scene:delete',
+  SCENE_GENERATE: 'scene:generate',
+  SCENE_GET_VERSIONS: 'scene:get-versions',
+  SCENE_DELETE_VERSION: 'scene:delete-version'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

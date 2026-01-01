@@ -28,8 +28,15 @@ import type {
   UpdateCharacterInput,
   CharacterPromptParams,
   SpriteVariantPromptParams,
-  SpriteVariantType
+  SpriteVariantType,
+  Scene,
+  SceneWithDetails,
+  SceneVersionWithDetails,
+  SceneListFilter,
+  SceneListResult,
+  UpdateSceneInput
 } from '@shared/types'
+import type { ScenePromptParams } from '@shared/types/ai'
 import type {
   AIServiceStatus,
   ImageGenerationRequest,
@@ -328,6 +335,96 @@ export const electronAPI = {
 
     async delete(variantId: string): Promise<boolean> {
       const response = await ipcRenderer.invoke(IPC_CHANNELS.VARIANT_DELETE, variantId)
+      return handleResponse<boolean>(response)
+    }
+  },
+
+  // ==========================================================================
+  // Scene Management
+  // ==========================================================================
+  scene: {
+    async list(
+      filter?: SceneListFilter,
+      page?: number,
+      pageSize?: number
+    ): Promise<SceneListResult> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_LIST,
+        filter,
+        page,
+        pageSize
+      )
+      return handleResponse<SceneListResult>(response)
+    },
+
+    async get(
+      sceneId: string,
+      includeVersions?: boolean
+    ): Promise<SceneWithDetails | null> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_GET,
+        sceneId,
+        includeVersions
+      )
+      return handleResponse<SceneWithDetails | null>(response)
+    },
+
+    async create(name: string, description?: string): Promise<Scene> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_CREATE,
+        name,
+        description
+      )
+      return handleResponse<Scene>(response)
+    },
+
+    async update(
+      sceneId: string,
+      update: UpdateSceneInput
+    ): Promise<Scene | null> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_UPDATE,
+        sceneId,
+        update
+      )
+      return handleResponse<Scene | null>(response)
+    },
+
+    async delete(sceneId: string): Promise<boolean> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_DELETE,
+        sceneId
+      )
+      return handleResponse<boolean>(response)
+    },
+
+    async generate(
+      sceneId: string,
+      promptParams: ScenePromptParams,
+      generationSettings?: Record<string, unknown>
+    ): Promise<{ versionId: string; success: boolean; error?: string }> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_GENERATE,
+        sceneId,
+        promptParams,
+        generationSettings
+      )
+      return handleResponse<{ versionId: string; success: boolean; error?: string }>(response)
+    },
+
+    async getVersions(sceneId: string): Promise<SceneVersionWithDetails[]> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_GET_VERSIONS,
+        sceneId
+      )
+      return handleResponse<SceneVersionWithDetails[]>(response)
+    },
+
+    async deleteVersion(versionId: string): Promise<boolean> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_DELETE_VERSION,
+        versionId
+      )
       return handleResponse<boolean>(response)
     }
   },

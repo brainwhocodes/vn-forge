@@ -2,9 +2,11 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProjectStore } from '@/stores/projectStore'
+import { formatRelativeDate, useToast } from '@/composables'
 
 const router = useRouter()
 const projectStore = useProjectStore()
+const { success: showSuccess, error: showError } = useToast()
 
 /** Form state */
 const projectName = ref('')
@@ -13,25 +15,6 @@ const projectDescription = ref('')
 
 /** UI state */
 const showCreateForm = ref(false)
-const successMessage = ref<string | null>(null)
-
-/** Format date for display */
-function formatDate(dateStr: string): string {
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-
-  if (diffDays === 0) return 'Today'
-  if (diffDays === 1) return 'Yesterday'
-  if (diffDays < 7) return `${diffDays} days ago`
-
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
-  })
-}
 
 /** Select project directory */
 async function selectProjectPath(): Promise<void> {
@@ -55,7 +38,7 @@ async function createProject(): Promise<void> {
       projectDescription.value || undefined
     )
 
-    successMessage.value = `Project "${project.name}" created!`
+    showSuccess(`Project "${project.name}" created!`)
 
     // Clear form
     projectName.value = ''
@@ -68,7 +51,7 @@ async function createProject(): Promise<void> {
       router.push({ name: 'project' })
     }, 500)
   } catch (error) {
-    console.error('Failed to create project:', error)
+    showError(`Failed to create project: ${error}`)
   }
 }
 
@@ -95,18 +78,8 @@ async function openProjectByPath(path: string): Promise<void> {
     await projectStore.openProject(path)
     router.push({ name: 'project' })
   } catch (error) {
-    console.error('Failed to open project:', error)
+    showError(`Failed to open project: ${error}`)
   }
-}
-
-/** Dismiss error */
-function dismissError(): void {
-  projectStore.clearError()
-}
-
-/** Dismiss success message */
-function dismissSuccess(): void {
-  successMessage.value = null
 }
 
 /** Cancel create form */
@@ -127,38 +100,6 @@ onMounted(async () => {
 <template>
   <div class="min-h-full bg-gradient-to-br from-base-300 via-base-100 to-base-200">
     <div class="flex-1 flex flex-col items-center justify-center p-8 min-h-full">
-      <!-- Floating alerts -->
-      <div class="fixed top-4 right-4 z-50 flex flex-col gap-2">
-        <div
-          v-if="successMessage"
-          class="alert alert-success shadow-lg animate-in slide-in-from-right"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-          </svg>
-          <span>{{ successMessage }}</span>
-          <button class="btn btn-ghost btn-xs btn-circle" @click="dismissSuccess">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div
-          v-if="projectStore.error"
-          class="alert alert-error shadow-lg"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          <span>{{ projectStore.error }}</span>
-          <button class="btn btn-ghost btn-xs btn-circle" @click="dismissError">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
       <div class="max-w-4xl w-full">
         <!-- Hero header -->
         <div class="text-center mb-12">
@@ -311,7 +252,7 @@ onMounted(async () => {
                 </div>
               </div>
               <div class="flex-shrink-0 text-sm text-base-content/40">
-                {{ formatDate(project.lastOpenedAt) }}
+                {{ formatRelativeDate(project.lastOpenedAt) }}
               </div>
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-base-content/30 group-hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -371,20 +312,3 @@ onMounted(async () => {
     </div>
   </div>
 </template>
-
-<style scoped>
-@keyframes slide-in-from-right {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-.animate-in {
-  animation: slide-in-from-right 0.3s ease-out;
-}
-</style>

@@ -3,6 +3,7 @@ import { onMounted, ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useProjectStore } from '@/stores/projectStore'
 import MainLayout from '@/components/layout/MainLayout.vue'
+import { ToastContainer, ConfirmDialog } from '@/components/ui'
 
 const route = useRoute()
 const projectStore = useProjectStore()
@@ -43,6 +44,10 @@ onMounted(async () => {
 
 <template>
   <div class="h-screen flex flex-col overflow-hidden" data-theme="vnforge-dark">
+    <!-- Global UI components -->
+    <ToastContainer />
+    <ConfirmDialog />
+
     <!-- Loading state -->
     <div v-if="isLoading" class="flex items-center justify-center h-screen">
       <span class="loading loading-spinner loading-lg text-primary"></span>

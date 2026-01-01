@@ -91,7 +91,7 @@ const deleteCharacterName = computed(() => {
 </script>
 
 <template>
-  <div class="flex-1 flex flex-col p-6">
+  <div class="flex-1 flex flex-col p-6 overflow-hidden min-h-0">
     <!-- Header -->
     <div class="flex items-center justify-between mb-6">
       <div>

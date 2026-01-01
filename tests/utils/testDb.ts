@@ -70,8 +70,10 @@ export async function createTestDatabase(): Promise<Kysely<DatabaseSchema>> {
 /**
  * Close and destroy a test database
  */
-export async function destroyTestDatabase(db: Kysely<DatabaseSchema>): Promise<void> {
-  await db.destroy()
+export async function destroyTestDatabase(db: Kysely<DatabaseSchema> | undefined): Promise<void> {
+  if (db) {
+    await db.destroy()
+  }
 }
 
 /**

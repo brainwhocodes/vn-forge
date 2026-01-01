@@ -30,7 +30,7 @@ const canCreateComposition = computed(() => hasCharacters.value && hasScenes.val
 </script>
 
 <template>
-  <div class="flex-1 flex flex-col">
+  <div class="flex-1 flex flex-col overflow-hidden min-h-0">
     <!-- Header -->
     <header class="bg-base-200 border-b border-base-300 px-6 py-4">
       <div class="flex items-center justify-between">

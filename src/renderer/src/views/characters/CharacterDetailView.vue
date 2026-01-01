@@ -190,7 +190,7 @@ watch(characterId, () => {
 </script>
 
 <template>
-  <div class="flex-1 flex flex-col">
+  <div class="flex-1 flex flex-col overflow-hidden min-h-0">
     <!-- Loading state -->
     <div v-if="characterStore.isLoading && !character" class="flex-1 flex items-center justify-center">
       <span class="loading loading-spinner loading-lg text-primary"></span>

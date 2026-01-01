@@ -5,7 +5,7 @@
   "main": "./out/main/index.js",
   "type": "module",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "npx electron-rebuild -f -w better-sqlite3 && electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "postinstall": "electron-builder install-app-deps",
@@ -17,11 +17,11 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
-    "test:e2e:ai": "RUN_AI_TESTS=1 playwright test tests/e2e/ai-generation.spec.ts"
+    "test": "npm rebuild better-sqlite3 && vitest run",
+    "test:watch": "npm rebuild better-sqlite3 && vitest",
+    "test:coverage": "npm rebuild better-sqlite3 && vitest run --coverage",
+    "test:e2e": "npx electron-rebuild -f -w better-sqlite3 && playwright test",
+    "test:e2e:ai": "npx electron-rebuild -f -w better-sqlite3 && RUN_AI_TESTS=1 playwright test tests/e2e/ai-generation.spec.ts"
   },
   "dependencies": {
     "@google/genai": "^1.34.0",

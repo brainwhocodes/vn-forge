@@ -1,20 +1,33 @@
 <script setup lang="ts">
-import { onMounted, ref, computed, watch } from 'vue'
+import { onMounted, onUnmounted, ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSceneStore } from '@/stores/sceneStore'
+import { useSceneObjectStore } from '@/stores/sceneObjectStore'
 import { useProjectStore } from '@/stores/projectStore'
+import { useUiStore } from '@/stores/uiStore'
 import { SceneForm } from '@/components/scene'
 import Breadcrumbs from '@/components/ui/Breadcrumbs.vue'
 import { ImagePreview, ImageLightbox } from '@/components/ui'
-import type { ScenePromptParams } from '@shared/types/ai'
+import SceneObjectCanvas from '@/components/scene/SceneObjectCanvas.vue'
+import SceneObjectPanel from '@/components/scene/SceneObjectPanel.vue'
+import type { ScenePromptParams, SceneObjectPromptParams, ArtStyle } from '@shared/types/ai'
+import type { SceneObjectWithDetails } from '@shared/types'
 
 const route = useRoute()
 const router = useRouter()
 const sceneStore = useSceneStore()
+const sceneObjectStore = useSceneObjectStore()
 const projectStore = useProjectStore()
+const uiStore = useUiStore()
 
 /** Route params */
 const sceneId = computed(() => route.params.sceneId as string)
+
+/** Current tab: 'generate' | 'objects' | 'history' */
+const activeTab = ref<'generate' | 'objects' | 'history'>('history')
+
+/** Processing state for background removal */
+const processingObjectId = ref<string | null>(null)
 
 /** Modal states */
 const showEditModal = ref(false)
@@ -76,7 +89,171 @@ async function loadScene(): Promise<void> {
   const s = await sceneStore.getScene(sceneId.value, true)
   if (s) {
     sceneStore.selectScene(s.id)
+    // Load objects if there's a current version
+    if (s.currentVersion?.id) {
+      await sceneObjectStore.fetchObjects(s.currentVersion.id)
+    }
   }
+}
+
+/** Current scene objects */
+const sceneObjects = computed(() => sceneObjectStore.allObjects)
+
+/** Handle object click (shows tooltip) */
+function handleObjectClick(obj: SceneObjectWithDetails, _event: MouseEvent): void {
+  sceneObjectStore.selectObject(obj.id)
+}
+
+/** Handle object selection */
+function handleObjectSelect(objectId: string): void {
+  sceneObjectStore.selectObject(objectId)
+}
+
+/** Handle object position update */
+async function handleObjectPositionUpdate(
+  objectId: string,
+  positionX: number,
+  positionY: number
+): Promise<void> {
+  await sceneObjectStore.updatePosition(objectId, positionX, positionY)
+}
+
+/** Handle object scale update */
+async function handleObjectScaleUpdate(
+  objectId: string,
+  scale: number
+): Promise<void> {
+  await sceneObjectStore.updateScale(objectId, scale)
+}
+
+/** Handle object delete */
+async function handleObjectDelete(objectId: string): Promise<void> {
+  await sceneObjectStore.deleteObject(objectId)
+}
+
+/** Handle object duplicate */
+async function handleObjectDuplicate(objectId: string): Promise<void> {
+  await sceneObjectStore.duplicateObject(objectId)
+}
+
+/** Handle z-index update */
+async function handleObjectZIndexUpdate(objectId: string, newZIndex: number): Promise<void> {
+  await sceneObjectStore.updateZIndex(objectId, newZIndex)
+}
+
+/** Handle keyboard shortcuts */
+function handleKeyDown(event: KeyboardEvent): void {
+  // Only handle when Objects tab is active
+  if (activeTab.value !== 'objects') return
+
+  const selectedId = sceneObjectStore.selectedObjectId
+  if (!selectedId) return
+
+  // Delete key - delete selected object
+  if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    handleObjectDelete(selectedId)
+    return
+  }
+
+  // Escape - deselect
+  if (event.key === 'Escape') {
+    sceneObjectStore.selectObject(null)
+    return
+  }
+
+  // Arrow keys - nudge position
+  const nudgeAmount = event.shiftKey ? 0.05 : 0.01
+  const obj = sceneObjectStore.allObjects.find(o => o.id === selectedId)
+  if (!obj) return
+
+  let newX = obj.position_x
+  let newY = obj.position_y
+
+  switch (event.key) {
+    case 'ArrowUp':
+      event.preventDefault()
+      newY = Math.max(0, obj.position_y - nudgeAmount)
+      break
+    case 'ArrowDown':
+      event.preventDefault()
+      newY = Math.min(1, obj.position_y + nudgeAmount)
+      break
+    case 'ArrowLeft':
+      event.preventDefault()
+      newX = Math.max(0, obj.position_x - nudgeAmount)
+      break
+    case 'ArrowRight':
+      event.preventDefault()
+      newX = Math.min(1, obj.position_x + nudgeAmount)
+      break
+    default:
+      return
+  }
+
+  if (newX !== obj.position_x || newY !== obj.position_y) {
+    sceneObjectStore.updatePosition(selectedId, newX, newY)
+  }
+}
+
+/** Handle object background removal */
+async function handleObjectRemoveBackground(objectId: string): Promise<void> {
+  console.log('Removing background for object:', objectId)
+  processingObjectId.value = objectId
+  try {
+    const result = await sceneObjectStore.removeBackground(objectId)
+    if (result.success) {
+      console.log('Background removed successfully')
+      // Force refresh the objects list to update the UI
+      if (scene.value?.currentVersion?.id) {
+        await sceneObjectStore.fetchObjects(scene.value.currentVersion.id)
+      }
+    } else {
+      console.error('Failed to remove background:', result.error)
+    }
+  } catch (err) {
+    console.error('Error removing background:', err)
+  } finally {
+    processingObjectId.value = null
+  }
+}
+
+/** Handle object generation */
+async function handleObjectGenerate(params: {
+  name: string
+  description: string
+  category: string
+  material?: string
+  relativeSize?: string
+  positionX?: number
+  positionY?: number
+}): Promise<void> {
+  const currentVersionId = scene.value?.currentVersion?.id
+  if (!currentVersionId) return
+
+  // Get scene style for consistency
+  const sceneStyle = (scene.value?.currentVersion?.parsedPromptParams?.style ?? 'anime') as ArtStyle
+
+  const promptParams: SceneObjectPromptParams = {
+    type: 'scene_object',
+    style: sceneStyle,
+    sceneStyle,
+    object: {
+      name: params.name,
+      category: params.category as SceneObjectPromptParams['object']['category'],
+      description: params.description,
+      material: params.material,
+      relativeSize: params.relativeSize as 'small' | 'medium' | 'large' | undefined
+    },
+    backgroundType: 'solid_white'
+  }
+
+  await sceneObjectStore.generateObject(
+    currentVersionId,
+    promptParams,
+    params.positionX,
+    params.positionY
+  )
 }
 
 /** Navigate back */
@@ -182,6 +359,26 @@ onMounted(async () => {
     await projectStore.fetchCurrentProject()
   }
   loadScene()
+
+  // Add keyboard listener
+  window.addEventListener('keydown', handleKeyDown)
+})
+
+/** Cleanup on unmount - exit fullscreen mode and remove listeners */
+onUnmounted(() => {
+  if (uiStore.fullscreenMode === 'objects') {
+    uiStore.exitFullscreen()
+  }
+  window.removeEventListener('keydown', handleKeyDown)
+})
+
+/** Watch tab changes to toggle fullscreen mode */
+watch(activeTab, (newTab, oldTab) => {
+  if (newTab === 'objects') {
+    uiStore.enterFullscreen('objects')
+  } else if (oldTab === 'objects') {
+    uiStore.exitFullscreen()
+  }
 })
 
 /** Reload when scene ID changes */
@@ -340,10 +537,35 @@ watch(sceneId, () => {
           </button>
         </div>
 
-        <!-- Right panel - Generation form / Version history -->
+        <!-- Right panel - Tabs for Generation, Objects, History -->
         <div class="flex-1 flex flex-col overflow-hidden">
-          <!-- Generation form -->
-          <div v-if="showGenerationForm" class="flex-1 overflow-auto p-6">
+          <!-- Tab bar -->
+          <div class="flex border-b border-base-300 bg-base-200">
+            <button
+              class="px-4 py-3 text-sm font-medium transition-colors"
+              :class="activeTab === 'generate' ? 'text-primary border-b-2 border-primary bg-base-100' : 'text-base-content/70 hover:bg-base-300'"
+              @click="activeTab = 'generate'"
+            >
+              Generate Background
+            </button>
+            <button
+              class="px-4 py-3 text-sm font-medium transition-colors"
+              :class="activeTab === 'objects' ? 'text-primary border-b-2 border-primary bg-base-100' : 'text-base-content/70 hover:bg-base-300'"
+              @click="activeTab = 'objects'"
+            >
+              Objects ({{ sceneObjects.length }})
+            </button>
+            <button
+              class="px-4 py-3 text-sm font-medium transition-colors"
+              :class="activeTab === 'history' ? 'text-primary border-b-2 border-primary bg-base-100' : 'text-base-content/70 hover:bg-base-300'"
+              @click="activeTab = 'history'"
+            >
+              Version History
+            </button>
+          </div>
+
+          <!-- Generation form tab -->
+          <div v-if="activeTab === 'generate'" class="flex-1 overflow-auto p-6">
             <div class="max-w-2xl">
               <h3 class="text-lg font-bold mb-4">Generate Background</h3>
               <p class="text-sm opacity-70 mb-6">
@@ -496,8 +718,51 @@ watch(sceneId, () => {
             </div>
           </div>
 
+          <!-- Objects tab -->
+          <div v-else-if="activeTab === 'objects'" class="flex-1 flex overflow-hidden">
+            <!-- Canvas area -->
+            <div class="flex-1 p-4 overflow-auto bg-base-300">
+              <SceneObjectCanvas
+                v-if="backgroundUrl && scene?.currentVersion?.id"
+                :background-url="backgroundUrl"
+                :objects="sceneObjects"
+                :selected-object-id="sceneObjectStore.selectedObjectId"
+                @select="handleObjectSelect"
+                @object-click="handleObjectClick"
+                @position-update="handleObjectPositionUpdate"
+                @scale-update="handleObjectScaleUpdate"
+              />
+              <div v-else class="h-full flex items-center justify-center text-center">
+                <div>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto mb-4 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <p class="opacity-60">Generate a background first to add objects</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Object panel sidebar -->
+            <div class="w-80 border-l border-base-300">
+              <SceneObjectPanel
+                v-if="scene?.currentVersion?.id"
+                :objects="sceneObjects"
+                :selected-object-id="sceneObjectStore.selectedObjectId"
+                :is-generating="sceneObjectStore.isGenerating"
+                :processing-object-id="processingObjectId"
+                :scene-version-id="scene.currentVersion.id"
+                @select="handleObjectSelect"
+                @delete="handleObjectDelete"
+                @remove-background="handleObjectRemoveBackground"
+                @duplicate="handleObjectDuplicate"
+                @update-z-index="handleObjectZIndexUpdate"
+                @generate="handleObjectGenerate"
+              />
+            </div>
+          </div>
+
           <!-- Version history -->
-          <div v-else class="flex-1 overflow-auto p-6">
+          <div v-else-if="activeTab === 'history'" class="flex-1 overflow-auto p-6">
             <h3 class="text-lg font-bold mb-4">Version History</h3>
 
             <div v-if="!scene.versions?.length" class="text-center py-12 opacity-60">

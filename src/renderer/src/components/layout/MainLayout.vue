@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useProjectStore } from '@/stores/projectStore'
 import { useCharacterStore } from '@/stores/characterStore'
 import { useSceneStore } from '@/stores/sceneStore'
+import { useUiStore } from '@/stores/uiStore'
 import QuickSwitcher from '@/components/ui/QuickSwitcher.vue'
 
 const route = useRoute()
@@ -11,6 +12,7 @@ const router = useRouter()
 const projectStore = useProjectStore()
 const characterStore = useCharacterStore()
 const sceneStore = useSceneStore()
+const uiStore = useUiStore()
 
 /** Load assets on mount when project is open */
 onMounted(async () => {
@@ -126,7 +128,20 @@ const isProjectOpen = computed(() => projectStore.isProjectOpen)
 <template>
   <div class="flex w-full h-full">
     <!-- Sidebar -->
-    <aside class="w-64 bg-base-200 border-r border-base-300 flex flex-col">
+    <aside
+      class="bg-base-200 border-r border-base-300 flex flex-col transition-all duration-300 overflow-hidden"
+      :class="uiStore.sidebarCollapsed ? 'w-0 border-r-0' : 'w-64'"
+    >
+      <!-- Expand button (shown when collapsed) -->
+      <button
+        v-if="uiStore.sidebarCollapsed"
+        class="absolute left-0 top-1/2 -translate-y-1/2 z-50 bg-base-200 border border-base-300 rounded-r-lg p-2 hover:bg-base-300 transition-colors"
+        @click="uiStore.expandSidebar()"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+        </svg>
+      </button>
       <!-- Project header -->
       <div class="p-4 border-b border-base-300">
         <div class="flex items-center gap-3">

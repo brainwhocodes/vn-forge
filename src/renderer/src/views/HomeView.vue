@@ -120,6 +120,7 @@ onMounted(async () => {
         <div
           v-if="showCreateForm"
           class="card bg-base-100 shadow-2xl border border-base-300 mb-8"
+          data-testid="create-project-form"
         >
           <div class="card-body">
             <div class="flex items-center justify-between mb-4">
@@ -142,6 +143,7 @@ onMounted(async () => {
                   placeholder="My Visual Novel"
                   class="input input-bordered w-full"
                   :disabled="projectStore.isCreating"
+                  data-testid="project-name-input"
                   autofocus
                 />
               </div>
@@ -156,11 +158,13 @@ onMounted(async () => {
                     type="text"
                     placeholder="Select folder..."
                     class="input input-bordered join-item flex-1"
+                    data-testid="project-path-input"
                     readonly
                   />
                   <button
                     class="btn btn-neutral join-item"
                     :disabled="projectStore.isCreating"
+                    data-testid="browse-folder-button"
                     @click="selectProjectPath"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -189,6 +193,7 @@ onMounted(async () => {
               <button
                 class="btn btn-primary min-w-32"
                 :disabled="!projectName || !projectPath || projectStore.isCreating"
+                data-testid="create-project-submit"
                 @click="createProject"
               >
                 <span v-if="projectStore.isCreating" class="loading loading-spinner loading-sm"></span>
@@ -205,6 +210,7 @@ onMounted(async () => {
         <div v-else class="flex flex-col sm:flex-row gap-4 justify-center mb-12">
           <button
             class="btn btn-primary btn-lg gap-3 shadow-lg hover:shadow-xl transition-shadow"
+            data-testid="new-project-button"
             @click="showCreateForm = true"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -215,6 +221,7 @@ onMounted(async () => {
           <button
             class="btn btn-outline btn-lg gap-3"
             :disabled="projectStore.isOpening"
+            data-testid="open-project-button"
             @click="browseForProject"
           >
             <span v-if="projectStore.isOpening" class="loading loading-spinner loading-sm"></span>

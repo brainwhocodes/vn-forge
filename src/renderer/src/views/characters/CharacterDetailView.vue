@@ -96,9 +96,23 @@ async function handleGenerateReference(
   params: CharacterPromptParams,
   settings?: Record<string, unknown>
 ): Promise<void> {
-  await characterStore.generateReference(characterId.value, params, settings)
-  // Reload to get updated version
-  await loadCharacter()
+  console.log('Starting generation with params:', params.type, params)
+  try {
+    const result = await characterStore.generateReference(characterId.value, params, settings)
+    console.log('Generation result:', result)
+
+    if (!result.success) {
+      console.error('Generation failed:', result.error)
+      // Error is already set in store
+      return
+    }
+
+    // Reload to get updated version
+    await loadCharacter()
+    console.log('Character reloaded after generation')
+  } catch (e) {
+    console.error('Generation error:', e)
+  }
 }
 
 /** Handle reference cancel */

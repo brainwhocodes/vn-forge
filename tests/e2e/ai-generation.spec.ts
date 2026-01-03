@@ -130,6 +130,171 @@ test.describe('AI Image Generation', () => {
     expect(version?.parsedPromptParams?.type).toBe('character_full_body')
   })
 
+  test('should generate both reference and full body for same character', async ({ page }) => {
+    // Create character
+    const character = await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.create('Multi-Type Character', 'Test both generation types')
+    })
+
+    // Shared character description
+    const characterDesc = {
+      name: 'Multi-Type Character',
+      ageGroup: 'young_adult' as const,
+      hairColor: 'silver',
+      hairStyle: 'long ponytail',
+      eyeColor: 'violet',
+      defaultOutfit: {
+        name: 'school uniform',
+        topwear: 'white blouse with blazer',
+        bottomwear: 'plaid skirt',
+        style: 'school' as const
+      }
+    }
+
+    // Generate reference sheet first
+    const referenceParams = {
+      type: 'character_reference' as const,
+      style: 'anime' as const,
+      qualityModifiers: ['high_detail', 'clean_lines'] as const,
+      character: characterDesc,
+      views: ['front', 'side'] as const,
+      expressions: ['neutral', 'happy'] as const
+    }
+
+    console.log('Generating reference sheet...')
+    const refResult = await page.evaluate(async ({ charId, params }) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.generateReference(charId, params)
+    }, { charId: character.id, params: referenceParams })
+
+    expect(refResult.success).toBe(true)
+    expect(refResult.versionId).toBeTruthy()
+    console.log('Reference sheet generated:', refResult.versionId)
+
+    // Verify reference was created correctly
+    let updated = await page.evaluate(async (id) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.get(id)
+    }, character.id)
+
+    expect(updated?.currentVersion?.parsedPromptParams?.type).toBe('character_reference')
+    const refVersionId = updated?.currentVersion?.id
+
+    // Now generate full body using same character attributes
+    const fullBodyParams = {
+      type: 'character_full_body' as const,
+      style: 'anime' as const,
+      qualityModifiers: ['high_detail', 'clean_lines'] as const,
+      character: characterDesc,
+      pose: 'standing' as const,
+      expression: 'neutral' as const,
+      backgroundType: 'solid_white' as const
+    }
+
+    console.log('Generating full body sprite...')
+    const fbResult = await page.evaluate(async ({ charId, params }) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.generateReference(charId, params)
+    }, { charId: character.id, params: fullBodyParams })
+
+    expect(fbResult.success).toBe(true)
+    expect(fbResult.versionId).toBeTruthy()
+    console.log('Full body sprite generated:', fbResult.versionId)
+
+    // Verify full body was created correctly
+    updated = await page.evaluate(async (id) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.get(id)
+    }, character.id)
+
+    expect(updated?.currentVersion?.parsedPromptParams?.type).toBe('character_full_body')
+    const fbVersionId = updated?.currentVersion?.id
+
+    // Verify both versions exist and are different
+    expect(fbVersionId).not.toBe(refVersionId)
+
+    // Verify we now have 2 versions
+    const versions = await page.evaluate(async (id) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.getVersions(id)
+    }, character.id)
+
+    expect(versions.length).toBe(2)
+
+    // Verify each version has the correct type
+    const types = versions.map(v => v.parsedPromptParams?.type)
+    expect(types).toContain('character_reference')
+    expect(types).toContain('character_full_body')
+
+    console.log('Both generation types verified successfully')
+  })
+
+  test('should verify full body prompt is built correctly', async ({ page }) => {
+    // Create character
+    const character = await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.create('Prompt Test Character', 'Test prompt building')
+    })
+
+    // Test full body params with all options
+    const fullBodyParams = {
+      type: 'character_full_body' as const,
+      style: 'anime' as const,
+      qualityModifiers: ['high_detail', 'sharp_focus'] as const,
+      character: {
+        name: 'Prompt Test Character',
+        ageGroup: 'teen' as const,
+        gender: 'female' as const,
+        bodyType: 'slim' as const,
+        height: 'average' as const,
+        hairColor: 'pink',
+        hairStyle: 'long twintails',
+        hairLength: 'very_long' as const,
+        eyeColor: 'red',
+        skinTone: 'fair',
+        distinguishingFeatures: ['ribbon in hair', 'small fangs'],
+        accessories: ['choker necklace'],
+        defaultOutfit: {
+          name: 'gothic lolita',
+          topwear: 'black frilly blouse',
+          bottomwear: 'puffy black skirt',
+          footwear: 'platform boots',
+          style: 'fantasy' as const
+        }
+      },
+      pose: 'idle' as const,
+      expression: 'smirking' as const,
+      backgroundType: 'solid_green' as const
+    }
+
+    console.log('Testing full body generation with all params...')
+    const result = await page.evaluate(async ({ charId, params }) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.generateReference(charId, params)
+    }, { charId: character.id, params: fullBodyParams })
+
+    console.log('Generation result:', result)
+    expect(result.success).toBe(true)
+    expect(result.versionId).toBeTruthy()
+
+    // Verify the stored params match what we sent
+    const updated = await page.evaluate(async (id) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.get(id)
+    }, character.id)
+
+    const storedParams = updated?.currentVersion?.parsedPromptParams
+    expect(storedParams?.type).toBe('character_full_body')
+    expect(storedParams?.style).toBe('anime')
+    expect(storedParams?.character?.hairColor).toBe('pink')
+    expect(storedParams?.pose).toBe('idle')
+    expect(storedParams?.expression).toBe('smirking')
+    expect(storedParams?.backgroundType).toBe('solid_green')
+
+    console.log('Full body params stored correctly')
+  })
+
   test('should generate emotion variant with face framing', async ({ page }) => {
     // Setup: create character with reference
     const character = await page.evaluate(async () => {

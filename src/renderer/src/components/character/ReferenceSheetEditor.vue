@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import type {
   CharacterPromptParams,
   CharacterReferencePromptParams,
   CharacterFullBodyPromptParams,
   CharacterWithDetails,
+  CharacterDescription,
   ArtStyle,
   Expression
 } from '@shared/types'
@@ -24,6 +25,12 @@ const emit = defineEmits<{
 
 /** Generation type */
 type GenerationType = 'reference' | 'fullbody'
+
+/** Extract character description from any prompt params type */
+function extractCharacterDescription(params: CharacterPromptParams | null | undefined): CharacterDescription | null {
+  if (!params) return null
+  return params.character
+}
 
 /** Form fields - mapped to CharacterPromptParams structure */
 // Base params
@@ -357,6 +364,110 @@ watch(useSeed, (useIt) => {
     generateRandomSeed()
   }
 })
+
+/** Pre-populate form from existing version's prompt params */
+function populateFromExistingParams(): void {
+  const existingParams = props.character.currentVersion?.parsedPromptParams
+  if (!existingParams) return
+
+  // Extract character description (works for both reference and full body)
+  const charDesc = extractCharacterDescription(existingParams)
+  if (!charDesc) return
+
+  // Style from base params
+  if (existingParams.style) {
+    artStyle.value = existingParams.style
+  }
+  if (existingParams.qualityModifiers) {
+    qualityModifiers.value = [...existingParams.qualityModifiers]
+  }
+
+  // Character description
+  if (charDesc.gender) {
+    gender.value = charDesc.gender
+  }
+  if (charDesc.ageGroup) {
+    ageGroup.value = charDesc.ageGroup
+  }
+  if (charDesc.bodyType) {
+    bodyType.value = charDesc.bodyType
+  }
+  if (charDesc.height) {
+    height.value = charDesc.height
+  }
+  if (charDesc.hairColor) {
+    hairColor.value = charDesc.hairColor
+  }
+  if (charDesc.hairStyle) {
+    hairStyle.value = charDesc.hairStyle
+  }
+  if (charDesc.hairLength) {
+    hairLength.value = charDesc.hairLength
+  }
+  if (charDesc.eyeColor) {
+    eyeColor.value = charDesc.eyeColor
+  }
+  if (charDesc.skinTone) {
+    skinTone.value = charDesc.skinTone
+  }
+  if (charDesc.distinguishingFeatures?.length) {
+    distinguishingFeatures.value = charDesc.distinguishingFeatures.join(', ')
+  }
+  if (charDesc.accessories?.length) {
+    accessories.value = charDesc.accessories.join(', ')
+  }
+
+  // Outfit
+  if (charDesc.defaultOutfit) {
+    if (charDesc.defaultOutfit.style) {
+      outfitStyle.value = charDesc.defaultOutfit.style
+    }
+    if (charDesc.defaultOutfit.topwear) {
+      topwear.value = charDesc.defaultOutfit.topwear
+    }
+    if (charDesc.defaultOutfit.bottomwear) {
+      bottomwear.value = charDesc.defaultOutfit.bottomwear
+    }
+    if (charDesc.defaultOutfit.footwear) {
+      footwear.value = charDesc.defaultOutfit.footwear
+    }
+  }
+
+  // Reference-specific params
+  if (existingParams.type === 'character_reference') {
+    const refParams = existingParams as CharacterReferencePromptParams
+    if (refParams.views?.length) {
+      selectedViews.value = [...refParams.views]
+    }
+    if (refParams.expressions?.length) {
+      selectedExpressions.value = [...refParams.expressions]
+    }
+  }
+
+  // Full body-specific params
+  if (existingParams.type === 'character_full_body') {
+    const fbParams = existingParams as CharacterFullBodyPromptParams
+    if (fbParams.pose) {
+      fullBodyPose.value = fbParams.pose
+    }
+    if (fbParams.expression) {
+      fullBodyExpression.value = fbParams.expression
+    }
+    if (fbParams.backgroundType) {
+      fullBodyBackground.value = fbParams.backgroundType
+    }
+  }
+}
+
+/** Watch for character changes and pre-populate form */
+watch(() => props.character.currentVersion?.id, () => {
+  populateFromExistingParams()
+}, { immediate: true })
+
+/** Also populate on mount */
+onMounted(() => {
+  populateFromExistingParams()
+})
 </script>
 
 <template>
@@ -375,10 +486,18 @@ watch(useSeed, (useIt) => {
 
     <!-- Existing reference info -->
     <div v-if="hasExistingReference" class="alert alert-info">
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
-      <span>This character already has a reference sheet. Generating a new one will create a new version.</span>
+      <div>
+        <p>
+          <strong>Existing {{ character.currentVersion?.parsedPromptParams?.type === 'character_full_body' ? 'Full Body' : 'Reference' }} found.</strong>
+          Form pre-populated with saved attributes.
+        </p>
+        <p class="text-sm opacity-80 mt-1">
+          You can generate the other type using the same character details, or modify and regenerate.
+        </p>
+      </div>
     </div>
 
     <!-- Current reference preview -->

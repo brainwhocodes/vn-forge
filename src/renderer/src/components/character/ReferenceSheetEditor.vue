@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import type { CharacterPromptParams, CharacterWithDetails, ArtStyle, Expression } from '@shared/types'
+import type {
+  CharacterPromptParams,
+  CharacterReferencePromptParams,
+  CharacterFullBodyPromptParams,
+  CharacterWithDetails,
+  ArtStyle,
+  Expression
+} from '@shared/types'
 import { useProjectStore } from '@/stores/projectStore'
 
 const props = defineProps<{
@@ -14,6 +21,9 @@ const emit = defineEmits<{
   generate: [params: CharacterPromptParams, settings?: Record<string, unknown>]
   cancel: []
 }>()
+
+/** Generation type */
+type GenerationType = 'reference' | 'fullbody'
 
 /** Form fields - mapped to CharacterPromptParams structure */
 // Base params
@@ -39,9 +49,14 @@ const topwear = ref('')
 const bottomwear = ref('')
 const footwear = ref('')
 
-// Views and expressions
+// Views and expressions (for reference sheet)
 const selectedViews = ref<string[]>(['front'])
 const selectedExpressions = ref<string[]>(['neutral'])
+
+// Full body specific fields
+const fullBodyPose = ref<'standing' | 'idle' | 'action'>('standing')
+const fullBodyExpression = ref<Expression>('neutral')
+const fullBodyBackground = ref<'solid_white' | 'solid_green' | 'solid_blue' | 'gradient'>('solid_white')
 
 /** Generation settings */
 const seed = ref<number | undefined>(undefined)
@@ -145,6 +160,21 @@ const qualityOptions = [
   { value: 'soft_lighting', label: 'Soft Lighting' }
 ]
 
+/** Full body pose options */
+const poseOptions = [
+  { value: 'standing', label: 'Standing' },
+  { value: 'idle', label: 'Idle/Relaxed' },
+  { value: 'action', label: 'Action Pose' }
+]
+
+/** Background type options for full body */
+const backgroundOptions = [
+  { value: 'solid_white', label: 'Solid White (Recommended)' },
+  { value: 'solid_green', label: 'Green Screen' },
+  { value: 'solid_blue', label: 'Blue Screen' },
+  { value: 'gradient', label: 'Simple Gradient' }
+]
+
 /** Whether the character already has a reference sheet */
 const hasExistingReference = computed(() => !!props.character.referenceSheetAsset)
 
@@ -185,6 +215,9 @@ function resetForm(): void {
   footwear.value = ''
   selectedViews.value = ['front']
   selectedExpressions.value = ['neutral']
+  fullBodyPose.value = 'standing'
+  fullBodyExpression.value = 'neutral'
+  fullBodyBackground.value = 'solid_white'
   seed.value = undefined
   useSeed.value = false
 }
@@ -195,10 +228,9 @@ function generateRandomSeed(): void {
   useSeed.value = true
 }
 
-/** Build prompt params from form - matches AI CharacterPromptParams structure */
-function buildPromptParams(): CharacterPromptParams {
-  // Build character description
-  const characterDesc: CharacterPromptParams['character'] = {
+/** Build character description from form */
+function buildCharacterDescription(): CharacterReferencePromptParams['character'] {
+  const characterDesc: CharacterReferencePromptParams['character'] = {
     name: props.character.name,
     ageGroup: ageGroup.value,
     hairColor: hairColor.value.trim(),
@@ -240,34 +272,71 @@ function buildPromptParams(): CharacterPromptParams {
     }
   }
 
-  // Build the full params object
-  const params: CharacterPromptParams = {
+  return characterDesc
+}
+
+/** Build reference sheet prompt params */
+function buildReferenceParams(): CharacterReferencePromptParams {
+  const params: CharacterReferencePromptParams = {
     type: 'character_reference',
     style: artStyle.value,
-    character: characterDesc
+    character: buildCharacterDescription()
   }
 
   // Add optional arrays - use spread to convert Vue reactive arrays to plain arrays
-  // (Vue Proxies cannot be cloned by Electron IPC)
   if (qualityModifiers.value.length > 0) {
-    params.qualityModifiers = [...qualityModifiers.value] as CharacterPromptParams['qualityModifiers']
+    params.qualityModifiers = [...qualityModifiers.value] as CharacterReferencePromptParams['qualityModifiers']
   }
   if (selectedViews.value.length > 0) {
-    params.views = [...selectedViews.value] as CharacterPromptParams['views']
+    params.views = [...selectedViews.value] as CharacterReferencePromptParams['views']
   }
   if (selectedExpressions.value.length > 0) {
-    params.expressions = [...selectedExpressions.value] as CharacterPromptParams['expressions']
+    params.expressions = [...selectedExpressions.value] as CharacterReferencePromptParams['expressions']
   }
 
   // Return a plain object copy to ensure no Vue reactivity proxies leak through IPC
   return JSON.parse(JSON.stringify(params))
 }
 
-/** Handle generate */
-function handleGenerate(): void {
+/** Build full body sprite prompt params */
+function buildFullBodyParams(): CharacterFullBodyPromptParams {
+  const params: CharacterFullBodyPromptParams = {
+    type: 'character_full_body',
+    style: artStyle.value,
+    character: buildCharacterDescription(),
+    pose: fullBodyPose.value,
+    expression: fullBodyExpression.value,
+    backgroundType: fullBodyBackground.value
+  }
+
+  // Add optional quality modifiers
+  if (qualityModifiers.value.length > 0) {
+    params.qualityModifiers = [...qualityModifiers.value] as CharacterFullBodyPromptParams['qualityModifiers']
+  }
+
+  // Return a plain object copy to ensure no Vue reactivity proxies leak through IPC
+  return JSON.parse(JSON.stringify(params))
+}
+
+/** Handle generate reference sheet */
+function handleGenerateReference(): void {
   if (!isFormValid.value) return
 
-  const params = buildPromptParams()
+  const params = buildReferenceParams()
+  const settings: Record<string, unknown> = {}
+
+  if (useSeed.value && seed.value !== undefined) {
+    settings.seed = seed.value
+  }
+
+  emit('generate', params, Object.keys(settings).length > 0 ? settings : undefined)
+}
+
+/** Handle generate full body sprite */
+function handleGenerateFullBody(): void {
+  if (!isFormValid.value) return
+
+  const params = buildFullBodyParams()
   const settings: Record<string, unknown> = {}
 
   if (useSeed.value && seed.value !== undefined) {
@@ -592,10 +661,11 @@ watch(useSeed, (useIt) => {
       </div>
     </div>
 
-    <!-- Views and Expressions -->
+    <!-- Views and Expressions (for Reference Sheet) -->
     <div class="card bg-base-200">
       <div class="card-body p-4">
-        <h4 class="font-medium mb-3">Views & Expressions</h4>
+        <h4 class="font-medium mb-3">Reference Sheet Options</h4>
+        <p class="text-sm opacity-70 mb-3">These settings apply to reference sheet generation only.</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="form-control">
             <label class="label">
@@ -644,6 +714,48 @@ watch(useSeed, (useIt) => {
       </div>
     </div>
 
+    <!-- Full Body Sprite Options -->
+    <div class="card bg-base-200">
+      <div class="card-body p-4">
+        <h4 class="font-medium mb-3">Full Body Sprite Options</h4>
+        <p class="text-sm opacity-70 mb-3">These settings apply to full body sprite generation. The solid background makes it easy to remove for transparent sprites.</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Pose</span>
+            </label>
+            <select v-model="fullBodyPose" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in poseOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Expression</span>
+            </label>
+            <select v-model="fullBodyExpression" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in expressionOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">Background</span>
+            </label>
+            <select v-model="fullBodyBackground" class="select select-bordered w-full" :disabled="isGenerating">
+              <option v-for="opt in backgroundOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Generation Settings -->
     <div class="collapse collapse-arrow bg-base-200 rounded-lg">
       <input type="checkbox" />
@@ -683,24 +795,45 @@ watch(useSeed, (useIt) => {
     </div>
 
     <!-- Actions -->
-    <div class="flex justify-end gap-2 pt-4 border-t border-base-300">
-      <button
-        type="button"
-        class="btn btn-ghost"
-        :disabled="isGenerating"
-        @click="handleCancel"
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        class="btn btn-primary"
-        :disabled="isGenerating || !isFormValid"
-        @click="handleGenerate"
-      >
-        <span v-if="isGenerating" class="loading loading-spinner loading-sm"></span>
-        {{ isGenerating ? 'Generating...' : 'Generate Reference Sheet' }}
-      </button>
+    <div class="flex flex-col gap-4 pt-4 border-t border-base-300">
+      <div class="flex flex-col sm:flex-row justify-end gap-2">
+        <button
+          type="button"
+          class="btn btn-ghost"
+          :disabled="isGenerating"
+          @click="handleCancel"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="isGenerating || !isFormValid"
+          @click="handleGenerateFullBody"
+        >
+          <span v-if="isGenerating" class="loading loading-spinner loading-sm"></span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          {{ isGenerating ? 'Generating...' : 'Generate Full Body' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="isGenerating || !isFormValid"
+          @click="handleGenerateReference"
+        >
+          <span v-if="isGenerating" class="loading loading-spinner loading-sm"></span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          {{ isGenerating ? 'Generating...' : 'Generate Reference' }}
+        </button>
+      </div>
+      <p class="text-xs opacity-60 text-right">
+        <strong>Full Body:</strong> Single sprite with solid background for transparency.
+        <strong>Reference:</strong> Multi-view concept sheet.
+      </p>
     </div>
   </div>
 </template>

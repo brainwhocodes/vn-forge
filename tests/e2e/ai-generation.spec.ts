@@ -80,6 +80,56 @@ test.describe('AI Image Generation', () => {
     expect(updated?.currentVersion?.asset?.path).toContain('characters/')
   })
 
+  test('should generate character full body sprite', async ({ page }) => {
+    // Create character
+    const character = await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.create('Full Body Character', 'Full body sprite test')
+    })
+
+    const promptParams = {
+      type: 'character_full_body' as const,
+      style: 'anime' as const,
+      qualityModifiers: ['high_detail', 'clean_lines'] as const,
+      character: {
+        name: 'Full Body Character',
+        ageGroup: 'young_adult' as const,
+        hairColor: 'purple',
+        hairStyle: 'short wavy hair',
+        eyeColor: 'amber',
+        defaultOutfit: {
+          name: 'casual',
+          topwear: 'black sweater',
+          bottomwear: 'grey skirt',
+          style: 'casual' as const
+        }
+      },
+      pose: 'standing' as const,
+      expression: 'neutral' as const,
+      backgroundType: 'solid_white' as const
+    }
+
+    const result = await page.evaluate(async ({ charId, params }) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.generateReference(charId, params)
+    }, { charId: character.id, params: promptParams })
+
+    expect(result.success).toBe(true)
+    expect(result.versionId).toBeTruthy()
+
+    // Verify asset was created
+    const updated = await page.evaluate(async (id) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.character.get(id)
+    }, character.id)
+
+    expect(updated?.currentVersion?.asset?.path).toContain('characters/')
+
+    // Verify the prompt params contain full body type
+    const version = updated?.currentVersion
+    expect(version?.parsedPromptParams?.type).toBe('character_full_body')
+  })
+
   test('should generate emotion variant with face framing', async ({ page }) => {
     // Setup: create character with reference
     const character = await page.evaluate(async () => {

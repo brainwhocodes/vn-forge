@@ -209,12 +209,30 @@ export type LightingStyle =
 /**
  * Parameters for character reference sheet generation
  */
-export interface CharacterPromptParams extends BasePromptParams {
+export interface CharacterReferencePromptParams extends BasePromptParams {
   type: 'character_reference'
   character: CharacterDescription
   views?: CharacterView[]
   expressions?: Expression[]
 }
+
+/**
+ * Parameters for character full body sprite generation
+ * Generates a single full body shot with solid background for transparency processing
+ */
+export interface CharacterFullBodyPromptParams extends BasePromptParams {
+  type: 'character_full_body'
+  character: CharacterDescription
+  pose?: 'standing' | 'idle' | 'action'
+  expression?: Expression
+  /** Background color for easy removal (default: solid color) */
+  backgroundType?: 'solid_white' | 'solid_green' | 'solid_blue' | 'gradient'
+}
+
+/**
+ * Union type for all character prompt params
+ */
+export type CharacterPromptParams = CharacterReferencePromptParams | CharacterFullBodyPromptParams
 
 /**
  * Character physical description

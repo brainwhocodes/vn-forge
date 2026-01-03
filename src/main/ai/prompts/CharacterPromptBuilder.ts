@@ -1,13 +1,15 @@
 /**
  * Character Prompt Builder
  *
- * Builds structured prompts for character reference sheet generation.
+ * Builds structured prompts for character reference sheet and full body generation.
  * Converts validated parameters into optimized prompts for image generation.
  */
 
 import { createHash } from 'crypto'
 import type {
   CharacterPromptParams,
+  CharacterReferencePromptParams,
+  CharacterFullBodyPromptParams,
   CharacterDescription,
   OutfitDescription,
   BuiltPrompt,
@@ -18,7 +20,11 @@ import type {
 } from '../../../shared/types'
 import {
   validateCharacterPrompt,
-  type ValidatedCharacterPromptParams
+  validateCharacterReferencePrompt,
+  validateCharacterFullBodyPrompt,
+  type ValidatedCharacterPromptParams,
+  type ValidatedCharacterReferencePromptParams,
+  type ValidatedCharacterFullBodyPromptParams
 } from './PromptSchema'
 
 // ============================================================================
@@ -60,6 +66,19 @@ const VIEW_DESCRIPTIONS: Record<CharacterView, string> = {
   back: 'back view, facing away'
 }
 
+const POSE_DESCRIPTIONS: Record<string, string> = {
+  standing: 'standing pose, upright posture, feet together',
+  idle: 'relaxed idle pose, natural stance',
+  action: 'dynamic action pose, movement implied'
+}
+
+const BACKGROUND_DESCRIPTIONS: Record<string, string> = {
+  solid_white: 'pure white background, #FFFFFF, clean backdrop',
+  solid_green: 'solid green screen background, #00FF00, chroma key ready',
+  solid_blue: 'solid blue screen background, #0000FF, chroma key ready',
+  gradient: 'simple gradient background, soft transition'
+}
+
 // ============================================================================
 // Builder Class
 // ============================================================================
@@ -80,17 +99,22 @@ export class CharacterPromptBuilder {
 
     const validated = validation.data
 
-    // Build the main prompt
-    const prompt = this.buildMainPrompt(validated)
+    // Route to appropriate builder based on type
+    if (validated.type === 'character_full_body') {
+      return this.buildFullBody(validated)
+    }
 
-    // Build negative prompt
-    const negativePrompt = this.buildNegativePrompt(validated)
+    return this.buildReference(validated)
+  }
 
-    // Determine aspect ratio
-    const recommendedAspectRatio = this.recommendAspectRatio(validated)
-
-    // Create hash for reproducibility
-    const paramHash = this.hashParams(validated)
+  /**
+   * Build a reference sheet prompt
+   */
+  private buildReference(params: ValidatedCharacterReferencePromptParams): BuiltPrompt {
+    const prompt = this.buildReferencePrompt(params)
+    const negativePrompt = this.buildNegativePrompt(params)
+    const recommendedAspectRatio = this.recommendReferenceAspectRatio(params)
+    const paramHash = this.hashParams(params)
 
     return {
       prompt,
@@ -98,6 +122,25 @@ export class CharacterPromptBuilder {
       recommendedAspectRatio,
       metadata: {
         promptType: 'character_reference',
+        paramHash
+      }
+    }
+  }
+
+  /**
+   * Build a full body sprite prompt
+   */
+  private buildFullBody(params: ValidatedCharacterFullBodyPromptParams): BuiltPrompt {
+    const prompt = this.buildFullBodyPrompt(params)
+    const negativePrompt = this.buildFullBodyNegativePrompt(params)
+    const paramHash = this.hashParams(params)
+
+    return {
+      prompt,
+      negativePrompt,
+      recommendedAspectRatio: '3:4', // Portrait for full body
+      metadata: {
+        promptType: 'character_full_body',
         paramHash
       }
     }
@@ -116,9 +159,9 @@ export class CharacterPromptBuilder {
   }
 
   /**
-   * Build the main prompt
+   * Build the reference sheet prompt
    */
-  private buildMainPrompt(params: ValidatedCharacterPromptParams): string {
+  private buildReferencePrompt(params: ValidatedCharacterReferencePromptParams): string {
     const parts: string[] = []
 
     // Style prefix
@@ -161,6 +204,90 @@ export class CharacterPromptBuilder {
     parts.push('high quality, detailed, professional illustration')
 
     return parts.join(', ')
+  }
+
+  /**
+   * Build the full body sprite prompt
+   */
+  private buildFullBodyPrompt(params: ValidatedCharacterFullBodyPromptParams): string {
+    const parts: string[] = []
+
+    // Style prefix
+    parts.push(STYLE_PROMPTS[params.style])
+
+    // Quality modifiers
+    if (params.qualityModifiers?.length) {
+      parts.push(params.qualityModifiers.join(', '))
+    }
+
+    // Full body sprite context
+    parts.push('full body character sprite, single character, visual novel sprite')
+    parts.push('complete figure from head to toe, centered composition')
+
+    // Character description
+    parts.push(this.buildCharacterDescription(params.character))
+
+    // Pose
+    const pose = params.pose || 'standing'
+    parts.push(POSE_DESCRIPTIONS[pose])
+
+    // Expression
+    if (params.expression) {
+      parts.push(EXPRESSION_DESCRIPTIONS[params.expression])
+    } else {
+      parts.push(EXPRESSION_DESCRIPTIONS.neutral)
+    }
+
+    // Background for transparency processing
+    const bgType = params.backgroundType || 'solid_white'
+    parts.push(BACKGROUND_DESCRIPTIONS[bgType])
+
+    // Lighting
+    if (params.lighting) {
+      parts.push(`${params.lighting} lighting`)
+    }
+
+    // Color palette
+    if (params.colorPalette) {
+      parts.push(`${params.colorPalette} color palette`)
+    }
+
+    // Final quality boosters specific to sprites
+    parts.push('high quality, clean edges, well-defined silhouette, professional illustration')
+
+    return parts.join(', ')
+  }
+
+  /**
+   * Build negative prompt for full body sprites
+   */
+  private buildFullBodyNegativePrompt(_params: ValidatedCharacterFullBodyPromptParams): string {
+    const negatives: string[] = [
+      'low quality',
+      'blurry',
+      'distorted',
+      'deformed',
+      'bad anatomy',
+      'wrong proportions',
+      'extra limbs',
+      'missing limbs',
+      'disfigured',
+      'ugly',
+      'cropped',
+      'cut off',
+      'partial body',
+      'missing feet',
+      'missing head',
+      'out of frame',
+      'watermark',
+      'signature',
+      'text',
+      'busy background',
+      'complex background',
+      'multiple characters'
+    ]
+
+    return negatives.join(', ')
   }
 
   /**
@@ -252,9 +379,9 @@ export class CharacterPromptBuilder {
   }
 
   /**
-   * Build negative prompt
+   * Build negative prompt for reference sheets
    */
-  private buildNegativePrompt(_params: ValidatedCharacterPromptParams): string {
+  private buildNegativePrompt(_params: ValidatedCharacterReferencePromptParams): string {
     const negatives: string[] = [
       'low quality',
       'blurry',
@@ -279,9 +406,9 @@ export class CharacterPromptBuilder {
   }
 
   /**
-   * Recommend aspect ratio based on content
+   * Recommend aspect ratio for reference sheets based on content
    */
-  private recommendAspectRatio(params: ValidatedCharacterPromptParams): AspectRatio {
+  private recommendReferenceAspectRatio(params: ValidatedCharacterReferencePromptParams): AspectRatio {
     // Character reference sheets work best in wider formats
     const viewCount = params.views?.length ?? 0
     const expressionCount = params.expressions?.length ?? 0

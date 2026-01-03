@@ -150,12 +150,29 @@ export const ExpressionSchema = z.enum([
   'confused'
 ])
 
-export const CharacterPromptParamsSchema = BasePromptParamsSchema.extend({
+export const CharacterReferencePromptParamsSchema = BasePromptParamsSchema.extend({
   type: z.literal('character_reference'),
   character: CharacterDescriptionSchema,
   views: z.array(CharacterViewSchema).optional(),
   expressions: z.array(ExpressionSchema).optional()
 })
+
+export const CharacterPoseSchema = z.enum(['standing', 'idle', 'action'])
+export const BackgroundTypeSchema = z.enum(['solid_white', 'solid_green', 'solid_blue', 'gradient'])
+
+export const CharacterFullBodyPromptParamsSchema = BasePromptParamsSchema.extend({
+  type: z.literal('character_full_body'),
+  character: CharacterDescriptionSchema,
+  pose: CharacterPoseSchema.optional(),
+  expression: ExpressionSchema.optional(),
+  backgroundType: BackgroundTypeSchema.optional()
+})
+
+// Union for both character prompt types
+export const CharacterPromptParamsSchema = z.discriminatedUnion('type', [
+  CharacterReferencePromptParamsSchema,
+  CharacterFullBodyPromptParamsSchema
+])
 
 // ============================================================================
 // Sprite Variant Schemas
@@ -314,7 +331,8 @@ export const ScenePromptParamsSchema = BasePromptParamsSchema.extend({
 // ============================================================================
 
 export const PromptParamsSchema = z.discriminatedUnion('type', [
-  CharacterPromptParamsSchema,
+  CharacterReferencePromptParamsSchema,
+  CharacterFullBodyPromptParamsSchema,
   SpriteVariantPromptParamsSchema,
   ScenePromptParamsSchema
 ])
@@ -323,6 +341,8 @@ export const PromptParamsSchema = z.discriminatedUnion('type', [
 // Type Exports
 // ============================================================================
 
+export type ValidatedCharacterReferencePromptParams = z.infer<typeof CharacterReferencePromptParamsSchema>
+export type ValidatedCharacterFullBodyPromptParams = z.infer<typeof CharacterFullBodyPromptParamsSchema>
 export type ValidatedCharacterPromptParams = z.infer<typeof CharacterPromptParamsSchema>
 export type ValidatedSpriteVariantPromptParams = z.infer<typeof SpriteVariantPromptParamsSchema>
 export type ValidatedScenePromptParams = z.infer<typeof ScenePromptParamsSchema>
@@ -333,7 +353,47 @@ export type ValidatedPromptParams = z.infer<typeof PromptParamsSchema>
 // ============================================================================
 
 /**
- * Validate character prompt parameters
+ * Validate character reference prompt parameters
+ */
+export function validateCharacterReferencePrompt(params: unknown): {
+  success: boolean
+  data?: ValidatedCharacterReferencePromptParams
+  errors?: string[]
+} {
+  const result = CharacterReferencePromptParamsSchema.safeParse(params)
+
+  if (result.success) {
+    return { success: true, data: result.data }
+  }
+
+  return {
+    success: false,
+    errors: result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`)
+  }
+}
+
+/**
+ * Validate character full body prompt parameters
+ */
+export function validateCharacterFullBodyPrompt(params: unknown): {
+  success: boolean
+  data?: ValidatedCharacterFullBodyPromptParams
+  errors?: string[]
+} {
+  const result = CharacterFullBodyPromptParamsSchema.safeParse(params)
+
+  if (result.success) {
+    return { success: true, data: result.data }
+  }
+
+  return {
+    success: false,
+    errors: result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`)
+  }
+}
+
+/**
+ * Validate any character prompt parameters (reference or full body)
  */
 export function validateCharacterPrompt(params: unknown): {
   success: boolean

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url'
 
 // Import migrations directly for bundled app
 import * as migration001 from './001_initial_schema'
+import * as migration002 from './002_add_scene_objects'
 
 // Get current directory for file-based migration loading
 const __filename = fileURLToPath(import.meta.url)
@@ -27,7 +28,8 @@ class BundledMigrationProvider {
   constructor() {
     // Register all migrations here
     this.migrations = {
-      '001_initial_schema': migration001
+      '001_initial_schema': migration001,
+      '002_add_scene_objects': migration002
     }
   }
 

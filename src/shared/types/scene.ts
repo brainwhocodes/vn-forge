@@ -8,10 +8,12 @@
 import type {
   Scene as DbScene,
   SceneVersion as DbSceneVersion,
+  SceneObject as DbSceneObject,
   Asset
 } from './database'
 import type {
   ScenePromptParams,
+  SceneObjectPromptParams,
   ImageGenerationRequest,
   LocationType,
   TimeOfDay,
@@ -66,6 +68,84 @@ export interface SceneVersionWithDetails extends DbSceneVersion {
   parsedGenerationParams?: SceneGenerationParams
   /** Generated asset */
   asset?: Asset
+  /** Scene objects on this version */
+  objects?: SceneObjectWithDetails[]
+}
+
+// ============================================================================
+// Scene Object Domain Types
+// ============================================================================
+
+/**
+ * Scene object with parsed data and asset
+ */
+export interface SceneObjectWithDetails extends DbSceneObject {
+  /** Parsed tags array */
+  parsedTags: string[]
+  /** Parsed prompt parameters */
+  parsedPromptParams?: SceneObjectPromptParams
+  /** Generated asset */
+  asset?: Asset
+}
+
+/**
+ * Input for creating a scene object
+ */
+export interface CreateSceneObjectInput {
+  /** Scene version to add object to */
+  sceneVersionId: string
+  /** Object name */
+  name: string
+  /** Object description */
+  description?: string
+  /** Tags for categorization */
+  tags?: string[]
+  /** X position (0-1 normalized) */
+  positionX?: number
+  /** Y position (0-1 normalized) */
+  positionY?: number
+  /** Scale factor */
+  scale?: number
+  /** Tooltip text shown on click */
+  tooltipText?: string
+}
+
+/**
+ * Input for generating a scene object
+ */
+export interface GenerateSceneObjectInput {
+  /** Scene version ID */
+  sceneVersionId: string
+  /** Prompt parameters for generation */
+  promptParams: SceneObjectPromptParams
+  /** Initial position X (0-1) */
+  positionX?: number
+  /** Initial position Y (0-1) */
+  positionY?: number
+  /** Optional generation settings */
+  generationSettings?: Partial<ImageGenerationRequest>
+}
+
+/**
+ * Input for updating a scene object
+ */
+export interface UpdateSceneObjectInput {
+  /** Object name */
+  name?: string
+  /** Object description */
+  description?: string
+  /** Tags for categorization */
+  tags?: string[]
+  /** X position (0-1 normalized) */
+  positionX?: number
+  /** Y position (0-1 normalized) */
+  positionY?: number
+  /** Scale factor */
+  scale?: number
+  /** Z-index for layering */
+  zIndex?: number
+  /** Tooltip text shown on click */
+  tooltipText?: string
 }
 
 // ============================================================================

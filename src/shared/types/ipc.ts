@@ -76,6 +76,15 @@ export const IPC_CHANNELS = {
   SCENE_GET_VERSIONS: 'scene:get-versions',
   SCENE_DELETE_VERSION: 'scene:delete-version',
 
+  // Scene Object Management
+  SCENE_OBJECT_LIST: 'scene-object:list',
+  SCENE_OBJECT_GET: 'scene-object:get',
+  SCENE_OBJECT_GENERATE: 'scene-object:generate',
+  SCENE_OBJECT_UPDATE: 'scene-object:update',
+  SCENE_OBJECT_UPDATE_POSITION: 'scene-object:update-position',
+  SCENE_OBJECT_DELETE: 'scene-object:delete',
+  SCENE_OBJECT_REMOVE_BACKGROUND: 'scene-object:remove-background',
+
   // Narrative Management
   NARRATIVE_PASSAGE_LIST: 'narrative:passage:list',
   NARRATIVE_PASSAGE_GET: 'narrative:passage:get',

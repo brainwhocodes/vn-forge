@@ -16,6 +16,7 @@ export interface Database {
   sprite_variants: SpriteVariantTable
   scenes: SceneTable
   scene_versions: SceneVersionTable
+  scene_objects: SceneObjectTable
   compositions: CompositionTable
   composition_layers: CompositionLayerTable
   narrative_passages: NarrativePassageTable
@@ -121,6 +122,28 @@ export interface SceneVersionTable {
 export type SceneVersion = Selectable<SceneVersionTable>
 export type NewSceneVersion = Insertable<SceneVersionTable>
 export type SceneVersionUpdate = Updateable<SceneVersionTable>
+
+export interface SceneObjectTable {
+  id: string
+  scene_version_id: string
+  asset_id: string
+  name: string
+  description: string | null
+  tags: string | null // JSON array
+  position_x: Generated<number> // 0-1 normalized
+  position_y: Generated<number>
+  scale: Generated<number>
+  z_index: Generated<number>
+  tooltip_text: string | null
+  interaction_data: string | null // JSON for future VN engine
+  prompt_params: string | null // JSON - generation params
+  created_at: Generated<string>
+  updated_at: Generated<string>
+}
+
+export type SceneObject = Selectable<SceneObjectTable>
+export type NewSceneObject = Insertable<SceneObjectTable>
+export type SceneObjectUpdate = Updateable<SceneObjectTable>
 
 // ============================================================================
 // Composition Tables

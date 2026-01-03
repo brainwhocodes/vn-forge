@@ -35,6 +35,8 @@ import type {
   SceneListFilter,
   SceneListResult,
   UpdateSceneInput,
+  SceneObjectWithDetails,
+  UpdateSceneObjectInput,
   Passage,
   PassageWithDetails,
   PassageListFilter,
@@ -47,7 +49,7 @@ import type {
   TweeExportOptions,
   TweeExportResult
 } from '@shared/types'
-import type { ScenePromptParams } from '@shared/types/ai'
+import type { ScenePromptParams, SceneObjectPromptParams } from '@shared/types/ai'
 import type {
   AIServiceStatus,
   ImageGenerationRequest,
@@ -437,6 +439,91 @@ export const electronAPI = {
         versionId
       )
       return handleResponse<boolean>(response)
+    }
+  },
+
+  // ==========================================================================
+  // Scene Object Management
+  // ==========================================================================
+  sceneObject: {
+    async list(sceneVersionId: string): Promise<SceneObjectWithDetails[]> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_OBJECT_LIST,
+        sceneVersionId
+      )
+      return handleResponse<SceneObjectWithDetails[]>(response)
+    },
+
+    async get(objectId: string): Promise<SceneObjectWithDetails | null> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_OBJECT_GET,
+        objectId
+      )
+      return handleResponse<SceneObjectWithDetails | null>(response)
+    },
+
+    async generate(
+      sceneVersionId: string,
+      promptParams: SceneObjectPromptParams,
+      positionX?: number,
+      positionY?: number,
+      generationSettings?: Record<string, unknown>
+    ): Promise<{ objectId: string; success: boolean; error?: string }> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_OBJECT_GENERATE,
+        sceneVersionId,
+        promptParams,
+        positionX,
+        positionY,
+        generationSettings
+      )
+      return handleResponse<{ objectId: string; success: boolean; error?: string }>(response)
+    },
+
+    async update(
+      objectId: string,
+      update: UpdateSceneObjectInput
+    ): Promise<SceneObjectWithDetails | null> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_OBJECT_UPDATE,
+        objectId,
+        update
+      )
+      return handleResponse<SceneObjectWithDetails | null>(response)
+    },
+
+    async updatePosition(
+      objectId: string,
+      positionX: number,
+      positionY: number
+    ): Promise<SceneObjectWithDetails | null> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_OBJECT_UPDATE_POSITION,
+        objectId,
+        positionX,
+        positionY
+      )
+      return handleResponse<SceneObjectWithDetails | null>(response)
+    },
+
+    async delete(objectId: string): Promise<boolean> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_OBJECT_DELETE,
+        objectId
+      )
+      return handleResponse<boolean>(response)
+    },
+
+    async removeBackground(
+      objectId: string,
+      options?: { threshold?: number; feather?: number }
+    ): Promise<{ success: boolean; error?: string }> {
+      const response = await ipcRenderer.invoke(
+        IPC_CHANNELS.SCENE_OBJECT_REMOVE_BACKGROUND,
+        objectId,
+        options
+      )
+      return handleResponse<{ success: boolean; error?: string }>(response)
     }
   },
 

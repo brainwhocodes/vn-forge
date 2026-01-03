@@ -327,6 +327,40 @@ export const ScenePromptParamsSchema = BasePromptParamsSchema.extend({
 })
 
 // ============================================================================
+// Scene Object Schemas
+// ============================================================================
+
+export const ObjectCategorySchema = z.enum([
+  'furniture',
+  'prop',
+  'item',
+  'nature',
+  'technology',
+  'decoration',
+  'food',
+  'vehicle',
+  'custom'
+])
+
+export const ObjectDescriptionSchema = z.object({
+  name: z.string().min(1).max(100),
+  category: ObjectCategorySchema,
+  description: z.string().min(1).max(500),
+  material: z.string().max(100).optional(),
+  relativeSize: z.enum(['small', 'medium', 'large']).optional(),
+  styleModifiers: z.array(z.string().max(50)).max(10).optional()
+})
+
+export const SceneObjectBackgroundTypeSchema = z.enum(['solid_white', 'solid_green', 'transparent'])
+
+export const SceneObjectPromptParamsSchema = BasePromptParamsSchema.extend({
+  type: z.literal('scene_object'),
+  object: ObjectDescriptionSchema,
+  sceneStyle: ArtStyleSchema.optional(),
+  backgroundType: SceneObjectBackgroundTypeSchema.optional()
+})
+
+// ============================================================================
 // Union Schema
 // ============================================================================
 
@@ -334,7 +368,8 @@ export const PromptParamsSchema = z.discriminatedUnion('type', [
   CharacterReferencePromptParamsSchema,
   CharacterFullBodyPromptParamsSchema,
   SpriteVariantPromptParamsSchema,
-  ScenePromptParamsSchema
+  ScenePromptParamsSchema,
+  SceneObjectPromptParamsSchema
 ])
 
 // ============================================================================
@@ -346,6 +381,7 @@ export type ValidatedCharacterFullBodyPromptParams = z.infer<typeof CharacterFul
 export type ValidatedCharacterPromptParams = z.infer<typeof CharacterPromptParamsSchema>
 export type ValidatedSpriteVariantPromptParams = z.infer<typeof SpriteVariantPromptParamsSchema>
 export type ValidatedScenePromptParams = z.infer<typeof ScenePromptParamsSchema>
+export type ValidatedSceneObjectPromptParams = z.infer<typeof SceneObjectPromptParamsSchema>
 export type ValidatedPromptParams = z.infer<typeof PromptParamsSchema>
 
 // ============================================================================
@@ -441,6 +477,26 @@ export function validateScenePrompt(params: unknown): {
   errors?: string[]
 } {
   const result = ScenePromptParamsSchema.safeParse(params)
+
+  if (result.success) {
+    return { success: true, data: result.data }
+  }
+
+  return {
+    success: false,
+    errors: result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`)
+  }
+}
+
+/**
+ * Validate scene object prompt parameters
+ */
+export function validateSceneObjectPrompt(params: unknown): {
+  success: boolean
+  data?: ValidatedSceneObjectPromptParams
+  errors?: string[]
+} {
+  const result = SceneObjectPromptParamsSchema.safeParse(params)
 
   if (result.success) {
     return { success: true, data: result.data }

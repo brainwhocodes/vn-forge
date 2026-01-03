@@ -7,9 +7,11 @@
 import { IPC_CHANNELS } from '@shared/types/ipc'
 import type {
   SceneListFilter,
-  UpdateSceneInput
+  UpdateSceneInput,
+  UpdateSceneObjectInput,
+  GenerateSceneObjectInput
 } from '@shared/types'
-import type { ScenePromptParams } from '@shared/types/ai'
+import type { ScenePromptParams, SceneObjectPromptParams } from '@shared/types/ai'
 import { registerHandler } from '../utils/HandlerUtils'
 import { requireSceneServices } from '../../services/utils/ServiceContext'
 
@@ -110,5 +112,90 @@ export function registerSceneHandlers(): void {
       return sceneService.deleteVersion(versionId)
     },
     'SCENE_VERSION_DELETE_ERROR'
+  )
+
+  // ==========================================================================
+  // Scene Object Management
+  // ==========================================================================
+
+  registerHandler(
+    IPC_CHANNELS.SCENE_OBJECT_LIST,
+    async (sceneVersionId: string) => {
+      const { sceneObjectService } = requireSceneServices()
+      return sceneObjectService.getObjectsForVersion(sceneVersionId)
+    },
+    'SCENE_OBJECT_LIST_ERROR'
+  )
+
+  registerHandler(
+    IPC_CHANNELS.SCENE_OBJECT_GET,
+    async (objectId: string) => {
+      const { sceneObjectService } = requireSceneServices()
+      return sceneObjectService.getObject(objectId) ?? null
+    },
+    'SCENE_OBJECT_GET_ERROR'
+  )
+
+  registerHandler(
+    IPC_CHANNELS.SCENE_OBJECT_GENERATE,
+    async (
+      sceneVersionId: string,
+      promptParams: SceneObjectPromptParams,
+      positionX?: number,
+      positionY?: number,
+      generationSettings?: Record<string, unknown>
+    ) => {
+      const { sceneObjectService } = requireSceneServices()
+      const input: GenerateSceneObjectInput = {
+        sceneVersionId,
+        promptParams,
+        positionX,
+        positionY,
+        generationSettings
+      }
+      const result = await sceneObjectService.generate(input)
+      return {
+        objectId: result.objectId ?? '',
+        success: result.success,
+        error: result.error
+      }
+    },
+    'SCENE_OBJECT_GENERATE_ERROR'
+  )
+
+  registerHandler(
+    IPC_CHANNELS.SCENE_OBJECT_UPDATE,
+    async (objectId: string, update: UpdateSceneObjectInput) => {
+      const { sceneObjectService } = requireSceneServices()
+      return sceneObjectService.updateObject(objectId, update) ?? null
+    },
+    'SCENE_OBJECT_UPDATE_ERROR'
+  )
+
+  registerHandler(
+    IPC_CHANNELS.SCENE_OBJECT_UPDATE_POSITION,
+    async (objectId: string, positionX: number, positionY: number) => {
+      const { sceneObjectService } = requireSceneServices()
+      return sceneObjectService.updatePosition(objectId, positionX, positionY) ?? null
+    },
+    'SCENE_OBJECT_UPDATE_POSITION_ERROR'
+  )
+
+  registerHandler(
+    IPC_CHANNELS.SCENE_OBJECT_DELETE,
+    async (objectId: string) => {
+      const { sceneObjectService } = requireSceneServices()
+      return sceneObjectService.deleteObject(objectId)
+    },
+    'SCENE_OBJECT_DELETE_ERROR'
+  )
+
+  registerHandler(
+    IPC_CHANNELS.SCENE_OBJECT_REMOVE_BACKGROUND,
+    async (objectId: string, options?: { threshold?: number; feather?: number }) => {
+      const { sceneObjectService } = requireSceneServices()
+      return sceneObjectService.removeBackground(objectId, options)
+    },
+    'SCENE_OBJECT_REMOVE_BACKGROUND_ERROR'
   )
 }

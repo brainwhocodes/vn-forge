@@ -9,6 +9,7 @@ import { ReferenceSheetService } from '../ReferenceSheetService'
 import { SpriteVariantService } from '../SpriteVariantService'
 import { SceneService } from '../SceneService'
 import { SceneGenerationService } from '../SceneGenerationService'
+import { SceneObjectService } from '../SceneObjectService'
 import { NarrativeService } from '../NarrativeService'
 import { ProjectService, type ProjectContext } from '../ProjectService'
 import { ServiceError } from '../../errors/AppError'
@@ -22,6 +23,7 @@ export interface CharacterServices {
 export interface SceneServices {
   sceneService: SceneService
   sceneGenerationService: SceneGenerationService
+  sceneObjectService: SceneObjectService
 }
 
 /** Wrapper for NarrativeService that binds projectId */
@@ -77,7 +79,8 @@ export function getSceneServices(ctx: ProjectContext): SceneServices {
   if (!services) {
     services = {
       sceneService: new SceneService(ctx.db, ctx.projectPath, ctx.projectId),
-      sceneGenerationService: new SceneGenerationService(ctx.db, ctx.projectPath, ctx.projectId)
+      sceneGenerationService: new SceneGenerationService(ctx.db, ctx.projectPath, ctx.projectId),
+      sceneObjectService: new SceneObjectService(ctx.db, ctx.projectPath, ctx.projectId)
     }
     sceneServicesCache.set(ctx.projectId, services)
   }

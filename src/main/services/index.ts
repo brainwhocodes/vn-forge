@@ -21,3 +21,6 @@ export type {
   SpriteVariantGenerationInput,
   SpriteVariantGenerationResult
 } from './SpriteVariantService'
+
+export { SceneObjectService } from './SceneObjectService'
+export type { SceneObjectGenerationResult } from './SceneObjectService'

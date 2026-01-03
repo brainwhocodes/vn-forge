@@ -443,6 +443,55 @@ export type SceneMood =
   | 'nostalgic'
 
 // ============================================================================
+// Scene Object Prompt Types
+// ============================================================================
+
+/**
+ * Object categories for scene objects
+ */
+export type ObjectCategory =
+  | 'furniture'
+  | 'prop'
+  | 'item'
+  | 'nature'
+  | 'technology'
+  | 'decoration'
+  | 'food'
+  | 'vehicle'
+  | 'custom'
+
+/**
+ * Object description for scene object generation
+ */
+export interface ObjectDescription {
+  /** Object name */
+  name: string
+  /** Category */
+  category: ObjectCategory
+  /** Detailed description */
+  description: string
+  /** Material/texture hints */
+  material?: string
+  /** Size relative to scene (small, medium, large) */
+  relativeSize?: 'small' | 'medium' | 'large'
+  /** Additional style modifiers */
+  styleModifiers?: string[]
+}
+
+/**
+ * Parameters for scene object generation
+ */
+export interface SceneObjectPromptParams extends BasePromptParams {
+  type: 'scene_object'
+  /** Object description */
+  object: ObjectDescription
+  /** Match scene's style if available */
+  sceneStyle?: ArtStyle
+  /** Background type for transparency processing */
+  backgroundType?: 'solid_white' | 'solid_green' | 'transparent'
+}
+
+// ============================================================================
 // Prompt Union Type
 // ============================================================================
 
@@ -453,6 +502,7 @@ export type PromptParams =
   | CharacterPromptParams
   | SpriteVariantPromptParams
   | ScenePromptParams
+  | SceneObjectPromptParams
 
 // ============================================================================
 // Prompt Builder Output

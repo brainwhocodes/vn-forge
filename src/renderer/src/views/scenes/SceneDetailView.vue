@@ -23,12 +23,14 @@ const versionToDelete = ref<string | null>(null)
 
 /** Generation form state */
 const showGenerationForm = ref(false)
-const generationParams = ref<Partial<ScenePromptParams>>({
-  type: 'scene',
-  locationType: 'school',
-  timeOfDay: 'day',
-  weather: 'clear',
-  mood: 'calm'
+const generationParams = ref({
+  style: 'anime' as const,
+  locationType: 'interior_school' as const,
+  locationDetails: '',
+  timeOfDay: 'afternoon' as const,
+  weather: 'clear' as const,
+  mood: 'peaceful' as const,
+  additionalElements: ''
 })
 
 /** Current scene */
@@ -81,14 +83,29 @@ function handleEditCancel(): void {
 
 /** Handle generate submit */
 async function handleGenerateSubmit(): Promise<void> {
+  // Build setting description from location details and additional elements
+  const settingParts: string[] = []
+  if (generationParams.value.locationDetails) {
+    settingParts.push(generationParams.value.locationDetails)
+  }
+  if (generationParams.value.additionalElements) {
+    settingParts.push(generationParams.value.additionalElements)
+  }
+  const setting = settingParts.length > 0
+    ? settingParts.join('. ')
+    : `A ${generationParams.value.locationType.replace(/_/g, ' ')} scene`
+
   const params: ScenePromptParams = {
     type: 'scene',
-    locationType: generationParams.value.locationType ?? 'school',
-    locationDetails: generationParams.value.locationDetails,
-    timeOfDay: generationParams.value.timeOfDay ?? 'day',
-    weather: generationParams.value.weather ?? 'clear',
-    mood: generationParams.value.mood ?? 'calm',
-    additionalElements: generationParams.value.additionalElements
+    style: generationParams.value.style,
+    scene: {
+      name: scene.value?.name ?? 'Scene',
+      locationType: generationParams.value.locationType,
+      setting
+    },
+    timeOfDay: generationParams.value.timeOfDay,
+    weather: generationParams.value.weather,
+    mood: generationParams.value.mood
   }
 
   await sceneStore.generateBackground(sceneId.value, params)
@@ -328,19 +345,44 @@ watch(sceneId, () => {
               </p>
 
               <div class="space-y-4">
+                <!-- Art Style -->
+                <div class="form-control">
+                  <label class="label">
+                    <span class="label-text">Art Style</span>
+                  </label>
+                  <select v-model="generationParams.style" class="select select-bordered w-full">
+                    <option value="anime">Anime</option>
+                    <option value="manga">Manga</option>
+                    <option value="visual_novel">Visual Novel</option>
+                    <option value="semi_realistic">Semi-Realistic</option>
+                    <option value="painterly">Painterly</option>
+                    <option value="cel_shaded">Cel Shaded</option>
+                    <option value="watercolor">Watercolor</option>
+                  </select>
+                </div>
+
                 <!-- Location Type -->
                 <div class="form-control">
                   <label class="label">
                     <span class="label-text">Location Type</span>
                   </label>
                   <select v-model="generationParams.locationType" class="select select-bordered w-full">
-                    <option value="school">School</option>
-                    <option value="outdoor">Outdoor</option>
-                    <option value="indoor">Indoor</option>
-                    <option value="urban">Urban</option>
-                    <option value="rural">Rural</option>
-                    <option value="fantasy">Fantasy</option>
-                    <option value="other">Other</option>
+                    <optgroup label="Interior">
+                      <option value="interior_home">Home</option>
+                      <option value="interior_school">School</option>
+                      <option value="interior_office">Office</option>
+                      <option value="interior_shop">Shop</option>
+                      <option value="interior_restaurant">Restaurant</option>
+                      <option value="interior_fantasy">Fantasy Interior</option>
+                    </optgroup>
+                    <optgroup label="Exterior">
+                      <option value="exterior_urban">Urban</option>
+                      <option value="exterior_suburban">Suburban</option>
+                      <option value="exterior_rural">Rural</option>
+                      <option value="exterior_nature">Nature</option>
+                      <option value="exterior_fantasy">Fantasy Exterior</option>
+                    </optgroup>
+                    <option value="abstract">Abstract</option>
                   </select>
                 </div>
 
@@ -366,11 +408,13 @@ watch(sceneId, () => {
                   <select v-model="generationParams.timeOfDay" class="select select-bordered w-full">
                     <option value="dawn">Dawn</option>
                     <option value="morning">Morning</option>
-                    <option value="day">Day</option>
+                    <option value="noon">Noon</option>
                     <option value="afternoon">Afternoon</option>
                     <option value="sunset">Sunset</option>
+                    <option value="dusk">Dusk</option>
                     <option value="evening">Evening</option>
                     <option value="night">Night</option>
+                    <option value="midnight">Midnight</option>
                   </select>
                 </div>
 
@@ -382,10 +426,12 @@ watch(sceneId, () => {
                   <select v-model="generationParams.weather" class="select select-bordered w-full">
                     <option value="clear">Clear</option>
                     <option value="cloudy">Cloudy</option>
+                    <option value="overcast">Overcast</option>
                     <option value="rainy">Rainy</option>
+                    <option value="stormy">Stormy</option>
                     <option value="snowy">Snowy</option>
                     <option value="foggy">Foggy</option>
-                    <option value="stormy">Stormy</option>
+                    <option value="windy">Windy</option>
                   </select>
                 </div>
 
@@ -395,13 +441,15 @@ watch(sceneId, () => {
                     <span class="label-text">Mood</span>
                   </label>
                   <select v-model="generationParams.mood" class="select select-bordered w-full">
-                    <option value="calm">Calm</option>
                     <option value="peaceful">Peaceful</option>
-                    <option value="romantic">Romantic</option>
-                    <option value="mysterious">Mysterious</option>
-                    <option value="tense">Tense</option>
                     <option value="cheerful">Cheerful</option>
+                    <option value="romantic">Romantic</option>
                     <option value="melancholic">Melancholic</option>
+                    <option value="tense">Tense</option>
+                    <option value="mysterious">Mysterious</option>
+                    <option value="ominous">Ominous</option>
+                    <option value="energetic">Energetic</option>
+                    <option value="nostalgic">Nostalgic</option>
                   </select>
                 </div>
 

@@ -342,3 +342,105 @@ test.describe('AI Service Status', () => {
     expect(status).toHaveProperty('model')
   })
 })
+
+test.describe('Scene Generation with SQL and File Verification', () => {
+  test.skip(!runAiTests, 'Skipping AI tests - set RUN_AI_TESTS=1 to enable')
+
+  test.beforeEach(async ({ page, tempDir }) => {
+    await mkdir(join(__dirname, 'output'), { recursive: true })
+    await createProject(page, 'Scene SQL Test', tempDir)
+    await page.waitForTimeout(300)
+  })
+
+  test('should generate scene and verify database records and file assets', async ({ page, tempDir }) => {
+    // Step 1: Create a scene
+    const scene = await page.evaluate(async () => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.scene.create('Test Background', 'A classroom scene for testing')
+    })
+
+    expect(scene.id).toBeTruthy()
+    expect(scene.name).toBe('Test Background')
+    console.log(`Created scene with ID: ${scene.id}`)
+
+    // Step 2: Generate the scene background using Gemini API
+    const promptParams = {
+      type: 'scene' as const,
+      style: 'anime' as const,
+      scene: {
+        name: 'Classroom',
+        locationType: 'interior_school' as const,
+        setting: 'A typical Japanese high school classroom with desks, blackboard, and windows',
+        perspective: 'eye_level' as const
+      },
+      timeOfDay: 'afternoon' as const,
+      weather: 'clear' as const,
+      mood: 'peaceful' as const
+    }
+
+    console.log('Generating scene background via Gemini API...')
+    const result = await page.evaluate(async ({ sceneId, params }) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.scene.generate(sceneId, params)
+    }, { sceneId: scene.id, params: promptParams })
+
+    console.log('Generation result:', result)
+    expect(result.success).toBe(true)
+    expect(result.versionId).toBeTruthy()
+
+    // Step 3: Verify database records by fetching the scene with versions
+    const updatedScene = await page.evaluate(async (id) => {
+      const api = (window as WindowWithAPI).electronAPI
+      return api.scene.get(id, true)
+    }, scene.id)
+
+    console.log('Updated scene from database:', JSON.stringify(updatedScene, null, 2))
+
+    expect(updatedScene).not.toBeNull()
+    expect(updatedScene?.currentVersion).toBeTruthy()
+    expect(updatedScene?.currentVersion?.id).toBe(result.versionId)
+    expect(updatedScene?.currentVersion?.asset).toBeTruthy()
+    expect(updatedScene?.currentVersion?.asset?.path).toContain('scenes/')
+    expect(updatedScene?.currentVersion?.asset?.path).toContain('.png')
+
+    // Step 4: Verify file exists on disk
+    const folders = await readdir(tempDir)
+    const projectFolder = folders.find(f => f.includes('Scene') && f.includes('SQL'))
+    expect(projectFolder).toBeTruthy()
+
+    const assetsPath = join(tempDir, projectFolder!, 'assets')
+    expect(existsSync(assetsPath)).toBe(true)
+
+    // Find scene image files
+    async function findFiles(dir: string, pattern: string): Promise<string[]> {
+      const files: string[] = []
+      try {
+        const entries = await readdir(dir, { withFileTypes: true })
+        for (const entry of entries) {
+          const fullPath = join(dir, entry.name)
+          if (entry.isDirectory()) {
+            files.push(...await findFiles(fullPath, pattern))
+          } else if (entry.name.includes(pattern) || fullPath.includes(pattern)) {
+            files.push(fullPath)
+          }
+        }
+      } catch { /* ignore */ }
+      return files
+    }
+
+    const sceneFiles = await findFiles(assetsPath, 'scenes')
+    console.log('Found scene files:', sceneFiles)
+    expect(sceneFiles.length).toBeGreaterThan(0)
+
+    // Verify file has content (not empty)
+    for (const file of sceneFiles) {
+      if (file.endsWith('.png')) {
+        const stats = await stat(file)
+        console.log(`File ${file} size: ${stats.size} bytes`)
+        expect(stats.size).toBeGreaterThan(1000) // Should be at least 1KB for a real image
+      }
+    }
+
+    console.log('✓ Scene generation verified: API returned image, database updated, file saved to disk')
+  })
+})
